@@ -255,8 +255,8 @@
     const api = { play, pause, running: () => st.running, reset() { pause(); reinit(); sync(); },
       destroy() { if (W && W.dispose) try { W.dispose(); } catch (e) { /* */ } if (S) { if (env) env.dispose(); S.destroy(); } if (L2) L2.destroy(); FB.destroy(); GR.destroy(); },
       observe() { const o = spec.observe ? spec.observe(st.s, p, st) : null; return o || { text: spec.title + ': ' + spec.read(st.s, p, st.t).map(r => r[0] + ' ' + r[1]).join(', ').replace(/<[^>]+>/g, '') }; },
-      // every slider and mode back to the value the experiment opened with (a challenge in progress keeps its locked values)
-      defaults() { if (st.chal && !st.chal.done) { api.reset(); return; } (spec.modes || []).forEach(m => { if ('val' in m) { p[m.id] = m.val; ctl.set(m.id, m.val); } }); spec.params.forEach(q => { if ('val' in q) { p[q.id] = q.val; ctl.set(q.id, q.val); } });
+      // every slider and mode back to the value the experiment opened with (a challenge in progress keeps only its locked values)
+      defaults() { const locked = st.chal && !st.chal.done ? st.chal.lock : []; [].concat(spec.modes || [], spec.params).forEach(q => { if ('val' in q && !locked.includes(q.id)) { p[q.id] = q.val; ctl.set(q.id, q.val); } });
         visParams(); pause(); reinit(); if (S && W.rebuild) W.rebuild(p); sync(); },
       preset() { if (spec.preset) { Object.entries(spec.preset).forEach(([k, v]) => { p[k] = v; ctl.set(k, v); }); visParams(); reinit(); if (S && W.rebuild) W.rebuild(p); sync(); } },
       _state: () => Object.assign({ t: st.t, running: st.running, phase: st.phase, has3d: !!S, p: Object.assign({}, p), inv: Object.keys(st.inv).length, cam: st.cam, chal: st.chal && { done: st.chal.done, ans: st.chal.ans, pred: st.chal.pred }, hide: st.hide }, spec.state ? spec.state(st.s, p) : {}),
