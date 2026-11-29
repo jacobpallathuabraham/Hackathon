@@ -57,3 +57,11 @@ test('arm aiming: the shoulder angles point a hanging arm exactly along the requ
     const x1 = x * cz - y * sz, y1 = x * sz + y * cz, z1 = z; const x2 = x1 * cy + z1 * sy, y2 = y1, z2 = -x1 * sy + z1 * cy; return [x2, y2 * cx - z2 * sx, y2 * sx + z2 * cx]; };
   for (let i = 0; i < 200; i++) { const d = [rnd() - 0.5, rnd() - 0.5, rnd() - 0.2], L = Math.hypot(...d), u = d.map(x => x / L); const v = rot(A.aimArm(d), [0, -1, 0]); u.forEach((x, k) => near(v[k], x, 1e-9, 'axis ' + k)); }
 });
+test('in flight the legs never make an alternating (walking / treadmill) stroke: they move together, slowly and slightly', () => {
+  const W = A.weightsFrom({ travel: 1 }); let prevL = null, prevR = null, same = 0, opp = 0, maxD = 0;
+  for (let i = 0; i <= 1200; i++) { const t = i / 60, j = A.targets(W, { t, travel: 1 }, t).joints, L = j.thighL[0], R = j.thighR[0];
+    if (prevL != null) { const dl = L - prevL, dr = R - prevR; if (Math.abs(dl) > 1e-6 && Math.abs(dr) > 1e-6) { if (Math.sign(dl) === Math.sign(dr)) same++; else opp++; } }
+    maxD = Math.max(maxD, Math.abs(L - R)); prevL = L; prevR = R; }
+  assert.ok(same > opp * 3, `legs move together far more often than against each other (${same} vs ${opp})`);
+  assert.ok(maxD < 0.05, `the two thighs never drift more than ~3° apart (${maxD.toFixed(3)} rad)`);
+});

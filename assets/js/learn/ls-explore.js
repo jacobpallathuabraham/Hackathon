@@ -126,7 +126,7 @@
      keep insertion order) — one network round instead of eight waves one after another. Scripts already on the page
      (e.g. ls-3d.js, loaded by learn.html) are skipped. */
   const EXP_SRC = [
-    'assets/js/learn/ls-exp.js?v=29',
+    'assets/js/learn/ls-exp.js?v=47b',
     'assets/js/learn/ls-kit.js?v=26',
     'assets/js/learn/ls-guide.js?v=29b',
     'assets/js/learn/ls-x-phys.js?v=24',
@@ -150,11 +150,11 @@
     'assets/js/learn/ls-x-v28-words.js?v=28',
     'assets/js/learn/ls-x-v28-bio.js?v=28a',
     'assets/js/learn/ls-3d.js?v=29c',
-    'assets/js/learn/ls-x-v29-rotation.js?v=29e',
+    'assets/js/learn/ls-x-v29-rotation.js?v=47',
     'assets/js/learn/ls-x-v29-counting.js?v=29b',
-    'assets/js/learn/ls-x-v29-prob.js?v=29d',
+    'assets/js/learn/ls-x-v29-prob.js?v=47',
     'assets/js/learn/ls-circ-engine.js?v=42',
-    'assets/js/learn/ls-circ-lab.js?v=47',
+    'assets/js/learn/ls-circ-lab.js?v=47c',
     'assets/js/learn/ls-circ-scenery.js?v=45',
     'assets/js/learn/ls-x-circ-a.js?v=46',
     'assets/js/learn/ls-x-circ-b.js?v=42'];

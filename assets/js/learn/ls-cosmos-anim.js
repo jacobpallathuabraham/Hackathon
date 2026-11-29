@@ -98,8 +98,9 @@
     out.neck[1] += nz(0.11, 0.23, 0.53, 4.2) * 0.12 * D; out.head[0] += nz(0.13, 0.29, 0.61, 2.6) * 0.05 * D;
     SIDES.forEach((s, i) => { const ph = i * 2.3; out['uArm' + s][0] += nz(0.29, 0.53, 1.07, ph) * 0.1 * D; out['uArm' + s][2] += (s === 'L' ? 1 : -1) * nz(0.23, 0.47, 0.91, ph + 1) * 0.06 * D; out['fArm' + s][0] += nz(0.31, 0.61, 1.3, ph + 2) * 0.12 * D;
       out['thigh' + s][0] += nz(0.25, 0.49, 0.97, ph + 0.7) * 0.08 * D; out['shin' + s][0] += nz(0.27, 0.53, 1.1, ph + 1.5) * 0.1 * D; });
-    // flight: a slow, small flutter of the legs (stabilising, not walking) — amplitude follows speed
-    const fl = (W.cruise + W.accel) * calm; SIDES.forEach((s, i) => { const k = Math.sin(t * 2.2 + i * Math.PI); out['thigh' + s][0] += k * 0.06 * fl; out['shin' + s][0] += Math.max(0, -k) * 0.08 * fl; });
+    // flight: the legs trail together and drift very slightly with the body's slow corrections — never an alternating
+    // (walking / treadmill) stroke. Both legs share one slow aperiodic signal; each adds only a tiny one of its own.
+    const fl = (W.cruise + W.accel) * calm, drift = nz(0.31, 0.53, 0.89, 2.2); SIDES.forEach((s, i) => { const own = nz(0.27, 0.47, 0.79, 0.9 + i * 1.9); out['thigh' + s][0] += (drift * 0.028 + own * 0.008) * fl; out['shin' + s][0] += (0.05 + Math.max(0, drift) * 0.02) * fl; });
     // gestures (deterministic): point at the world when lingering beside it; wave once in a while on the opening scene
     const restK = (1 - clamp(I.travel || 0, 0, 1)) * calm, gp = I.near > 0.7 ? gwin(t, 12, 1.5, 6.0) * restK * smooth(clamp((I.near - 0.7) / 0.3, 0, 1)) : 0, gw = I.opening ? gwin(t, 10, 2.0, 5.6) * restK : 0;
     const fingers = { L: blendFingers(W, 'L'), R: blendFingers(W, 'R') };

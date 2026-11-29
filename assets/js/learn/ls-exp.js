@@ -56,6 +56,11 @@
     const stage = view.querySelector('.at-x__stage'), panel = view.querySelector('.at-x__panel');
     let syncPause = () => {};
     const M = def.build(stage, { reduced: reduced(), looper, canvas, css, slider, fmt, onChange: () => { syncPause(); if (ses.step === 'observe') show('observe'); } });
+    // what every control in the model looked like when it opened — Reset returns all of them there, then restarts the model
+    const ctlSel = 'input[type="range"], input[type="number"], input[type="checkbox"], input[type="radio"], select';
+    const initial = [...stage.querySelectorAll(ctlSel)].map(el => [el, el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value]);
+    const restoreControls = () => initial.forEach(([el, v]) => { if (!el.isConnected) return; const box = el.type === 'checkbox' || el.type === 'radio'; if ((box ? el.checked : el.value) === v) return;
+      if (box) el.checked = v; else el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
     LS.exp.live = M; // the mounted model's API (read-only use by tests and the inspection directory)
     if (LS.exp.onMount) try { LS.exp.onMount(view, x, def, M); } catch (e) { console.warn('guide layer', e); }
     if (LS.paintWorlds) LS.paintWorlds(view);
@@ -101,7 +106,7 @@
       const p = e.target.closest('[data-pred]'); if (p) { ses.pred = +p.dataset.pred; LS.engine.event('predict', { id: x.id, objs: x.objs, label: 'Predicted' }); if (def.preset && M.preset) M.preset(); show('predict'); return; }
       const b = e.target.closest('[data-x]'); if (!b) return; const a = b.dataset.x;
       if (a === 'pause') { if (M.running && M.running()) M.pause(); else M.play && M.play(); syncPause(); }
-      if (a === 'reset') { M.reset(); syncPause(); if (ses.step === 'observe') show('observe'); }
+      if (a === 'reset') { if (M.defaults) M.defaults(); else { restoreControls(); M.reset(); } syncPause(); if (ses.step === 'observe') show('observe'); }
       if (a === 'refresh') show('observe');
       if (a === 'tonb') { const cvs = [...view.querySelectorAll('.at-x__stage canvas')].filter(c => c.width > 100); if (!cvs.length) { LS.toast(T('This model has no picture to save — use “Sketch it” instead.', 'لا صورة لحفظها.')); return; } LS.toNotebook(cvs[0], x.title); return; }
       if (a === 'noor') LS.noor.ask('model', { text: `${x.title}. ${x.hook} Current model state: ${M.observe().text.replace(/\*\*/g, '')}${LS.noorContextFor ? LS.noorContextFor(x.id) : ''}`, title: x.title });

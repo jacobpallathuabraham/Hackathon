@@ -81,7 +81,7 @@
     let clock = E.clock(spec.hOf ? spec.hOf(p) : spec.h || 1 / 240);
     host.classList.add('cm'); host.dataset.cm = spec.id;
     // ---- toolbar ----
-    const bar = K.controls(host, [{ k: 'row' }, { k: 'btn', id: 'play', label: T('Play', 'تشغيل'), accent: true }, { k: 'btn', id: 'step', label: T('Step', 'خطوة') }, { k: 'btn', id: 'reset', label: T('Reset', 'إعادة') },
+    const bar = K.controls(host, [{ k: 'row' }, { k: 'btn', id: 'play', label: T('Play', 'تشغيل'), accent: true }, { k: 'btn', id: 'step', label: T('Step', 'خطوة') }, { k: 'btn', id: 'reset', label: T('Restart', 'إعادة التشغيل') },
       { k: 'chips', id: 'speed', label: T('Speed', 'السرعة'), opts: [[0.1, '0.1×'], [0.25, '¼×'], [0.5, '½×'], [1, '1×'], [2, '2×']], val: 1 },
       { k: 'chips', id: 'cam', label: T('View', 'المنظر'), opts: [['free', T('Free', 'حر')], ['side', T('Side', 'جانبي')], ['top', T('Top', 'علوي')], ['follow', T('Follow', 'تتبّع')]], val: 'free' }, { k: 'btn', id: 'camreset', label: T('Reset view', 'إعادة المنظر') }, { k: 'end' },
       { k: 'row' }, { k: 'toggle', id: 'forces', label: T('Forces', 'القوى'), val: st.show.forces }, { k: 'toggle', id: 'comp', label: T('Components', 'المركّبات'), val: st.show.comp }, { k: 'toggle', id: 'vel', label: T('Velocity', 'السرعة'), val: st.show.vel }, { k: 'toggle', id: 'labels', label: T('Labels', 'التسميات'), val: st.show.labels }, { k: 'toggle', id: 'trail', label: T('Trail', 'الأثر'), val: st.show.trail }, { k: 'toggle', id: 'grid', label: T('Grid', 'الشبكة'), val: st.show.grid }, { k: 'end' }], onBar);
@@ -255,6 +255,9 @@
     const api = { play, pause, running: () => st.running, reset() { pause(); reinit(); sync(); },
       destroy() { if (W && W.dispose) try { W.dispose(); } catch (e) { /* */ } if (S) { if (env) env.dispose(); S.destroy(); } if (L2) L2.destroy(); FB.destroy(); GR.destroy(); },
       observe() { const o = spec.observe ? spec.observe(st.s, p, st) : null; return o || { text: spec.title + ': ' + spec.read(st.s, p, st.t).map(r => r[0] + ' ' + r[1]).join(', ').replace(/<[^>]+>/g, '') }; },
+      // every slider and mode back to the value the experiment opened with (a challenge in progress keeps its locked values)
+      defaults() { if (st.chal && !st.chal.done) { api.reset(); return; } (spec.modes || []).forEach(m => { if ('val' in m) { p[m.id] = m.val; ctl.set(m.id, m.val); } }); spec.params.forEach(q => { if ('val' in q) { p[q.id] = q.val; ctl.set(q.id, q.val); } });
+        visParams(); pause(); reinit(); if (S && W.rebuild) W.rebuild(p); sync(); },
       preset() { if (spec.preset) { Object.entries(spec.preset).forEach(([k, v]) => { p[k] = v; ctl.set(k, v); }); visParams(); reinit(); if (S && W.rebuild) W.rebuild(p); sync(); } },
       _state: () => Object.assign({ t: st.t, running: st.running, phase: st.phase, has3d: !!S, p: Object.assign({}, p), inv: Object.keys(st.inv).length, cam: st.cam, chal: st.chal && { done: st.chal.done, ans: st.chal.ans, pred: st.chal.pred }, hide: st.hide }, spec.state ? spec.state(st.s, p) : {}),
       _set(o) { if (o.p) { Object.entries(o.p).forEach(([k, v]) => { p[k] = v; ctl.set(k, v); }); visParams(); if (!o.keep) reinit(); if (S && W.rebuild) W.rebuild(p); } if (o.run != null) { pause(); for (let left = o.run; left > 1e-12; left -= 0.5) advance(Math.min(0.5, left)); } if (o.speed) st.speed = o.speed; if (o.show) Object.assign(st.show, o.show); if (o.cam) { bar.set('cam', o.cam); setCam(o.cam, true); } sync(); return api._state(); },
