@@ -77,9 +77,9 @@
     function buildSuit() {
       const env = o.env || null, fab = weaveNormal(), mats = [];
       const M = (Ctor, p) => { const m = new Ctor(Object.assign({ envMap: env, envMapIntensity: 0.45 }, p)); mats.push(m); return m; };
-      const suit = M(THREE.MeshPhysicalMaterial, { color: 0xf3f1ec, roughness: 0.78, envMapIntensity: 0.18, sheen: 0.45, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.6, normalMap: fab, normalScale: new THREE.Vector2(0.4, 0.4) });
-      const fold = M(THREE.MeshPhysicalMaterial, { color: 0xe6e4de, roughness: 0.84, envMapIntensity: 0.18, sheen: 0.4, sheenColor: new THREE.Color(0xffffff), normalMap: fab, normalScale: new THREE.Vector2(0.3, 0.3) });
-      const hut = M(THREE.MeshPhysicalMaterial, { color: 0xf1efea, roughness: 0.34, clearcoat: 0.35, clearcoatRoughness: 0.25, envMapIntensity: 0.8 });
+      const suit = M(THREE.MeshPhysicalMaterial, { color: 0xe9e4d9, roughness: 0.82, envMapIntensity: 0.12, sheen: 0.22, sheenColor: new THREE.Color(0xfff1dc), sheenRoughness: 0.75, normalMap: fab, normalScale: new THREE.Vector2(0.45, 0.45) }); /* v47: one warm off-white fabric */
+      const fold = M(THREE.MeshPhysicalMaterial, { color: 0xe1dbcf, roughness: 0.86, envMapIntensity: 0.12, sheen: 0.2, sheenColor: new THREE.Color(0xfff1dc), normalMap: fab, normalScale: new THREE.Vector2(0.35, 0.35) });
+      const hut = M(THREE.MeshPhysicalMaterial, { color: 0xeeeae2, roughness: 0.4, clearcoat: 0.3, clearcoatRoughness: 0.3, envMapIntensity: 0.6 });
       const metal = M(THREE.MeshStandardMaterial, { color: 0xc5cad2, metalness: 0.92, roughness: 0.26, envMapIntensity: 1.2 });
       const anod = M(THREE.MeshStandardMaterial, { color: 0x2f56b8, metalness: 0.8, roughness: 0.32, envMapIntensity: 1.0 });
       const anodR = M(THREE.MeshStandardMaterial, { color: 0xb0352a, metalness: 0.75, roughness: 0.34, envMapIntensity: 1.0 });
@@ -91,7 +91,10 @@
       const seam = M(THREE.MeshStandardMaterial, { color: 0xb9b6ae, roughness: 0.9 });
       const shell = M(THREE.MeshPhysicalMaterial, { color: 0xf4f2ee, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.0 });
       const bubble = M(THREE.MeshPhysicalMaterial, { color: 0x04060b, roughness: 0.05, metalness: 0.85, envMapIntensity: 1.8, clearcoat: 1, clearcoatRoughness: 0.02 }); /* v46: opaque black glass — the head is never visible */
-      const visor = M(THREE.MeshPhysicalMaterial, { color: 0xffc766, metalness: 1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.0 });
+      const visorTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); const lg = g.createLinearGradient(0, 0, 0, 128); lg.addColorStop(0, '#120c04'); lg.addColorStop(0.42, '#5a3a12'); lg.addColorStop(0.55, '#c98d3a'); lg.addColorStop(0.62, '#6b4718'); lg.addColorStop(1, '#0d0904'); g.fillStyle = lg; g.fillRect(0, 0, 256, 128);
+        const hl = g.createRadialGradient(150, 40, 2, 150, 40, 46); hl.addColorStop(0, 'rgba(255,236,200,.85)'); hl.addColorStop(1, 'rgba(255,236,200,0)'); g.fillStyle = hl; g.fillRect(0, 0, 256, 128); /* a soft window highlight */
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })(); mats.push({ dispose: () => visorTex.dispose() });
+      const visor = M(THREE.MeshPhysicalMaterial, { color: 0xcf9b48, metalness: 1, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.5, emissive: 0xffd9a0, emissiveIntensity: 0.32, emissiveMap: visorTex }); /* v47: reflective gold that always reads as a curved visor */
       const cap = M(THREE.MeshStandardMaterial, { color: 0x1c1f26, roughness: 0.85 });
       const lamp = M(THREE.MeshStandardMaterial, { color: 0xffffff, emissive: 0xfff2d8, emissiveIntensity: 2.6, roughness: 0.3 });
       const ledG = M(THREE.MeshStandardMaterial, { color: 0x103010, emissive: 0x39ff7a, emissiveIntensity: 2.2 }), ledR = M(THREE.MeshStandardMaterial, { color: 0x301010, emissive: 0xff4a3a, emissiveIntensity: 2.2 });
@@ -127,11 +130,15 @@
       add(B.chest, new THREE.SphereGeometry(0.006, 10, 8), ledG, 0.07, 1.265, 0.205); const ledRed = add(B.chest, new THREE.SphereGeometry(0.006, 10, 8), ledR, 0.088, 1.265, 0.205);
       /* life-support backpack (PLSS): shaped body, top cover, panel seams, side handles; the jet unit underneath */
       const plss = new THREE.Group(); at(B.chest, plss, 0, 1.25, -0.27);
-      const pb = new THREE.Mesh(roundedBox(0.42, 0.56, 0.18, 0.06, 6), hut); plss.add(pb);
+      const pack = M(THREE.MeshPhysicalMaterial, { color: 0xdcd7cd, roughness: 0.55, clearcoat: 0.2, clearcoatRoughness: 0.4, envMapIntensity: 0.5 }); /* v47: the pack a shade apart from the suit, satin not gloss */
+      const pb = new THREE.Mesh(roundedBox(0.4, 0.54, 0.17, 0.075, 8), pack); plss.add(pb);
+      [-1, 1].forEach(sx => { const rail = new THREE.Mesh(roundedBox(0.03, 0.46, 0.14, 0.012), metal); rail.position.set(0.2 * sx, 0.0, 0.0); plss.add(rail); }); /* side frame rails */
+      const lid = new THREE.Mesh(roundedBox(0.3, 0.2, 0.012, 0.03), hut); lid.position.set(0, 0.05, -0.088); plss.add(lid); /* a raised access panel */
+      [0.16, -0.06].forEach(y => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.006, 0.006), seam); b.position.set(0, y, -0.092); plss.add(b); });
       const top = new THREE.Mesh(roundedBox(0.38, 0.08, 0.17, 0.035), shell); top.position.set(0, 0.31, 0.005); plss.add(top);
       [[0, -0.05, -0.101, 0.4, 0.004], [0, 0.12, -0.101, 0.4, 0.004]].forEach(([x, y, z, w, h]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.004), seam); m.position.set(x, y, z); plss.add(m); });
-      const vents = new THREE.Mesh(roundedBox(0.2, 0.09, 0.01, 0.004), dark); vents.position.set(0.06, -0.16, -0.102); plss.add(vents);
-      for (let i = 0; i < 6; i++) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.004, 0.006), metal); v.position.set(0.06, -0.195 + i * 0.014, -0.106); plss.add(v); }
+      const vents = new THREE.Mesh(roundedBox(0.16, 0.07, 0.01, 0.004), dark); vents.position.set(0.07, -0.17, -0.09); plss.add(vents);
+      for (let i = 0; i < 4; i++) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.004, 0.006), metal); v.position.set(0.07, -0.192 + i * 0.015, -0.096); plss.add(v); }
       [-1, 1].forEach(sx => { const c = new THREE.CatmullRomCurve3([new THREE.Vector3(0.232 * sx, -0.18, -0.02), new THREE.Vector3(0.25 * sx, -0.05, -0.04), new THREE.Vector3(0.25 * sx, 0.12, -0.04), new THREE.Vector3(0.232 * sx, 0.24, -0.02)]); plss.add(new THREE.Mesh(new THREE.TubeGeometry(c, 20, 0.009, 8), metal)); });
       const safer = new THREE.Mesh(roundedBox(0.5, 0.13, 0.22, 0.035), shell); safer.position.set(0, -0.365, -0.01); plss.add(safer);
       [-1, 1].forEach(sx => { const tower = new THREE.Mesh(roundedBox(0.06, 0.22, 0.07, 0.02), shell); tower.position.set(0.25 * sx, -0.27, 0.03); plss.add(tower); });
@@ -160,16 +167,16 @@
         seg(F, limb(0.058, 0.054, 0.049, dist(el, wr) - 0.02, 1.6, 2.1 + k), suit, el, wr);
         ring(F, [wr[0], wr[1] + 0.012, wr[2]], 0.0485, 0.0062, s === 'L' ? anod : anodR, [0, -1, 0.05]);
         // glove: gauntlet cuff, palm, back-of-hand pad, two-jointed fingers and thumb (palm faces the body: −x on the left)
-        add(Hd, lathe([[0.046, 0.0], [0.05, -0.02], [0.053, -0.045], [0.001, -0.046]], 28), glove, wr[0], wr[1] - 0.005, wr[2]);
-        const palm = add(Hd, new THREE.SphereGeometry(1, 24, 18), glove, wr[0], wr[1] - 0.088, wr[2] + 0.004); palm.scale.set(0.023, 0.05, 0.043);
-        add(Hd, roundedBox(0.008, 0.05, 0.05, 0.003), gripM, wr[0] - 0.02 * sx, wr[1] - 0.088, wr[2] + 0.004);
-        const fingers = [], fz = [0.026, 0.009, -0.008, -0.024], fl = [[0.03, 0.024], [0.033, 0.026], [0.031, 0.024], [0.025, 0.02]];
-        fz.forEach((z, i) => { const base = new THREE.Group(); at(Hd, base, wr[0], wr[1] - 0.124, wr[2] + 0.004 + z); const [l1, l2] = fl[i];
-          const s1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, l1, 4, 10), glove); s1.position.y = -l1 / 2; base.add(s1);
-          const mid = new THREE.Group(); mid.position.y = -l1 - 0.004; base.add(mid); const s2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, l2, 4, 10), glove); s2.position.y = -l2 / 2; mid.add(s2);
+        add(Hd, lathe([[0.054, 0.0], [0.06, -0.022], [0.064, -0.05], [0.001, -0.052]], 28), glove, wr[0], wr[1] - 0.005, wr[2]); /* v47: a fuller gauntlet */
+        const palm = add(Hd, new THREE.SphereGeometry(1, 24, 18), glove, wr[0], wr[1] - 0.095, wr[2] + 0.004); palm.scale.set(0.031, 0.062, 0.054);
+        add(Hd, roundedBox(0.009, 0.058, 0.06, 0.004), gripM, wr[0] - 0.027 * sx, wr[1] - 0.095, wr[2] + 0.004);
+        const fingers = [], fz = [0.033, 0.011, -0.011, -0.031], fl = [[0.034, 0.027], [0.038, 0.03], [0.036, 0.028], [0.029, 0.023]];
+        fz.forEach((z, i) => { const base = new THREE.Group(); at(Hd, base, wr[0], wr[1] - 0.14, wr[2] + 0.004 + z); const [l1, l2] = fl[i];
+          const s1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0115, l1, 4, 12), glove); s1.position.y = -l1 / 2; base.add(s1);
+          const mid = new THREE.Group(); mid.position.y = -l1 - 0.004; base.add(mid); const s2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0108, l2, 4, 12), glove); s2.position.y = -l2 / 2; mid.add(s2);
           base.rotation.x = (i - 1.5) * -0.06; fingers.push({ base, mid }); });
-        const tb = new THREE.Group(); at(Hd, tb, wr[0] - 0.012 * sx, wr[1] - 0.07, wr[2] + 0.036); const t1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095, 0.026, 4, 10), glove); t1.position.y = -0.016; tb.add(t1);
-        const tm = new THREE.Group(); tm.position.y = -0.034; tb.add(tm); const t2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.02, 4, 10), glove); t2.position.y = -0.012; tm.add(t2);
+        const tb = new THREE.Group(); at(Hd, tb, wr[0] - 0.014 * sx, wr[1] - 0.075, wr[2] + 0.046); const t1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0125, 0.03, 4, 12), glove); t1.position.y = -0.016; tb.add(t1);
+        const tm = new THREE.Group(); tm.position.y = -0.034; tb.add(tm); const t2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0118, 0.024, 4, 12), glove); t2.position.y = -0.012; tm.add(t2);
         hands[s] = { fingers, thumb: { base: tb, mid: tm }, sx }; });
 
       /* legs: hip bearing, tapered thigh with a commander stripe, smooth knee with shallow folds, shin, ankle bearing, boot */
@@ -182,10 +189,10 @@
         [0.03, -0.03].forEach(dy => ring(Sn, [kn[0], kn[1] + dy, kn[2]], 0.069 * PUFF, 0.006, fold, [0, 1, 0.08]));
         seg(Sn, limb(0.069, 0.064, 0.056, dist(kn, an) - 0.05, 2.0, 4.9 + k), suit, kn, [an[0], an[1] + 0.05, an[2]]);
         ring(Sn, [an[0], an[1] + 0.07, an[2]], 0.0575 * 1.12, 0.006, metal);
-        add(Ft, lathe([[0.063, 0.1], [0.068, 0.06], [0.07, 0.03], [0.001, 0.028]], 28), boot, an[0], -0.0 + 0.0, an[2]).position.y = -AN[1] + 0.0 + 0.0;
-        const foot = add(Ft, roundedBox(0.104, 0.07, 0.2, 0.032), boot, an[0], 0.045, an[2] + 0.055);
-        const toe = add(Ft, new THREE.SphereGeometry(1, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), boot, an[0], 0.03, an[2] + 0.14); toe.scale.set(0.052, 0.045, 0.045); toe.rotation.x = Math.PI / 2;
-        add(Ft, roundedBox(0.118, 0.026, 0.27, 0.011), sole, an[0], 0.012, an[2] + 0.05); void foot; });
+        add(Ft, lathe([[0.074, 0.11], [0.079, 0.066], [0.081, 0.032], [0.001, 0.03]], 32), boot, an[0], -0.0 + 0.0, an[2]).position.y = -AN[1] + 0.0 + 0.0; /* v47: a fuller boot shaft */
+        const foot = add(Ft, roundedBox(0.128, 0.088, 0.25, 0.04), boot, an[0], 0.05, an[2] + 0.06);
+        const toe = add(Ft, new THREE.SphereGeometry(1, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), boot, an[0], 0.04, an[2] + 0.175); toe.scale.set(0.064, 0.056, 0.05); toe.rotation.x = Math.PI / 2;
+        add(Ft, roundedBox(0.142, 0.032, 0.31, 0.013), sole, an[0], 0.013, an[2] + 0.07); void foot; });
 
       R0.traverse(m => { if (m.isMesh) m.frustumCulled = false; });
       const rest = {}; Object.keys(B).forEach(k => { rest[k] = B[k].quaternion.clone(); });

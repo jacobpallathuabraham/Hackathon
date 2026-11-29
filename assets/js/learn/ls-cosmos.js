@@ -79,7 +79,7 @@
     const sun = new THREE.Vector3(...SUN0).normalize(); W.SUN.v = W.SUN.v || new THREE.Vector3(); W.SUN.v.copy(sun);
     const key = new THREE.DirectionalLight(0xfff1df, 2.4); scene.add(key, key.target); const hemi = new THREE.HemisphereLight(0x8a9cc8, 0x0b0d14, 0.32); scene.add(hemi);
     const rim = new THREE.DirectionalLight(0x9fb4ff, 0.9); scene.add(rim, rim.target);
-    const fill = new THREE.DirectionalLight(0xc8d2ff, 0.75); scene.add(fill, fill.target); // a soft light from the viewer's side, so the astronaut is never a silhouette
+    const fill = new THREE.DirectionalLight(0xf3ede4, 0.72); /* v47: a neutral warm fill (a blue one tinted the fabric lavender) */ scene.add(fill, fill.target); // a soft light from the viewer's side, so the astronaut is never a silhouette
     const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(THREE, 'rgba(255,246,228,1)', 'rgba(255,170,90,0.22)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
     sunGlow.scale.setScalar(150); scene.add(sunGlow);
 
