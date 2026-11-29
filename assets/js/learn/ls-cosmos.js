@@ -215,7 +215,7 @@
       obstacles.length = 0; W.ORDER.forEach(id => { const G = worlds[id]; if (G && G.visible) { const R = G.userData.radius * G.scale.x; obstacles.push({ p: G.position, r: R * (id === 'physics' ? 2.6 : 1.9) + 0.45, rb: R * (id === 'physics' ? 2.35 : 1.14), rv: R * (VIS_R[id] || 1.6) }); } }); obstacles.push({ p: origin.position, r: ORIGIN.r * 1.07 + 0.5, rb: ORIGIN.r * 1.04, rv: ORIGIN.r * 1.06 });
       /* nearness to a world's resting place (for observing and pointing) and the opening scene (for the wave) */
       const kN = (a.raw == null ? a.f : a.raw) < 0.5 ? k0 : k1, dk = Math.min(a.raw == null ? a.f : a.raw, 1 - (a.raw == null ? a.f : a.raw)), near = PATH[kN.scene] && !lk ? clamp(1 - dk / 0.22, 0, 1) : 0, opening = kN.scene === 'void' && dk < 0.3;
-      AST.update({ u: a.u, dt, t: st.t, lookAt: look, still: reduced(), camera, obstacles, near, opening }); st.astroPos.copy(AST.pos);
+      AST.update({ u: a.u, dt, t: st.t, lookAt: look, still: reduced(), camera, obstacles, near, opening, textBox: st.flight || lk ? null : st.textBox }); st.astroPos.copy(AST.pos);
     }
 
     function frame(now) {
@@ -322,6 +322,8 @@
       debugAstro() { const v = astro.position.clone().project(camera); return { vis: astro.visible, ready: astroReady, pos: astro.position.toArray().map(x => +x.toFixed(2)), cam: camera.position.toArray().map(x => +x.toFixed(2)), ndc: [v.x, v.y, v.z].map(x => +x.toFixed(2)), p: st.p, lead: +AST.lead.toFixed(4), speed: +AST.speed.toFixed(2) }; },
       debugWorld(id) { const G = worlds[id]; if (!G) return null; const v = G.position.clone().project(camera); return { ndc: [v.x, v.y, v.z].map(x => +x.toFixed(3)), revealed: +G.userData.rv.toFixed(2), focus: +G.userData.f.toFixed(2), dist: +camera.position.distanceTo(G.position).toFixed(3) }; },
       debugRaf: () => !!raf || !!idleT, scene, camera, debugWords: id => worlds[id] && worlds[id].userData.words, debugCam: () => camera.position.toArray(), debugScale: id => worlds[id] && worlds[id].scale.x, resetStats() { st.frames.length = 0; st.cpu.length = 0; },
+      debugAstroBox() { const b = new THREE.Box3().setFromObject(astro), w = stage.clientWidth, h = stage.clientHeight; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { const v = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(camera); const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1].map(Math.round); },
+      setTextBox(b) { st.textBox = b; }, debugTextBox: () => st.textBox, /* the current scene's text panel in NDC [x0, y0, x1, y1] — the astronaut keeps out of it */
       buildAll() { while (queue.length) buildNext(); },
       /* inspection: render the live scene from any camera (close-ups of the astronaut, a world, the rocks) into an image */
       debugShot(o = {}) { const cam = camera.clone(); if (o.fov) cam.fov = o.fov; cam.aspect = (o.w || 800) / (o.h || 600); cam.updateProjectionMatrix();
@@ -411,8 +413,14 @@
     let shown = -1;
     const onProgress = p => { // text, rail and label follow the damped progress
       scenes.forEach((el, i) => { const d = p - i, op = clamp(1 - Math.abs(d) * 2.1, 0, 1), was = el.dataset.op; const v = op.toFixed(3); if (v === was) return; el.dataset.op = v; el.style.opacity = v; el.style.transform = `translate3d(0, ${(-d * 46).toFixed(1)}px, 0)`; el.hidden = op < 0.02; });
-      const k = Math.round(p); if (k !== shown) { shown = k; rail.forEach((b, i) => b.toggleAttribute('aria-current', i === k)); root.dataset.scene = K[k].scene; }
+      const k = Math.round(p); if (k !== shown) { shown = k; rail.forEach((b, i) => b.toggleAttribute('aria-current', i === k)); root.dataset.scene = K[k].scene; textBox(); }
     };
+    /* the text panel of the scene in view, measured once per scene change / resize (never per frame), handed to the 3D
+       universe so the astronaut floats beside the words instead of over them (most noticeable on phones) */
+    const textBox = () => { if (!U || !U.setTextBox || shown < 0) return; const el = scenes[shown] && scenes[shown].querySelector('.cz-copy'); const sr = stage.getBoundingClientRect();
+      if (!el || !sr.width) { U.setTextBox(null); return; } const r = el.getBoundingClientRect(), pad = 14, nx = x => ((x - sr.left) / sr.width) * 2 - 1, ny = y => 1 - ((y - sr.top) / sr.height) * 2;
+      U.setTextBox(r.width && r.height ? [nx(r.left - pad), ny(r.bottom + pad), nx(r.right + pad), ny(r.top - pad)] : null); };
+    addEventListener('resize', textBox, { passive: true });
     let U = null; const flat = !gl;
     onScroll = () => { const p = progressFromScroll(); if (U) U.setTarget(p); else onProgress(p); };
     addEventListener('scroll', onScroll, { passive: true }); onScroll();
@@ -456,14 +464,14 @@
     const onWheelSkip = () => { if (U && U.flying()) U.skip(); }; addEventListener('wheel', onWheelSkip, { passive: true });
 
     const past = new IntersectionObserver(es => document.documentElement.classList.toggle('cz-past', !es[0].isIntersecting), { threshold: 0, rootMargin: '-64px 0px 0px 0px' }); past.observe(stage.parentElement);
-    const detach = () => { removeEventListener('resize', fitTop); removeEventListener('scroll', onScroll); removeEventListener('keydown', onKey, true); removeEventListener('wheel', onWheelSkip); past.disconnect(); document.documentElement.classList.remove('cz-on', 'cz-past'); };
+    const detach = () => { removeEventListener('resize', fitTop); removeEventListener('resize', textBox); removeEventListener('scroll', onScroll); removeEventListener('keydown', onKey, true); removeEventListener('wheel', onWheelSkip); past.disconnect(); document.documentElement.classList.remove('cz-on', 'cz-past'); };
     const ctl = {
       destroy() { detach(); if (U) U.destroy(); U = null; LS.__cosmos = null; },
       park(nodes) { detach(); if (U && U.flying()) U.skip && U.skip(); LS.__cosmos = null; return { nodes, ctl, lang: langKey(), gl }; },
       resume() { /* the router sets the scroll right after this returns; everything that depends on it runs in the next frame */
-        document.documentElement.classList.add('cz-on'); addEventListener('resize', fitTop); addEventListener('scroll', onScroll, { passive: true }); addEventListener('keydown', onKey, true); addEventListener('wheel', onWheelSkip, { passive: true }); past.observe(stage.parentElement);
+        document.documentElement.classList.add('cz-on'); addEventListener('resize', fitTop); addEventListener('resize', textBox, { passive: true }); addEventListener('scroll', onScroll, { passive: true }); addEventListener('keydown', onKey, true); addEventListener('wheel', onWheelSkip, { passive: true }); past.observe(stage.parentElement);
         const old = root.querySelector('.cz-dock .at-choice'); if (old) old.remove(); after.innerHTML = ''; if (LS.__uvHome) LS.__uvHome(after); const ch = after.querySelector('.at-choice'); if (ch) root.querySelector('.cz-dock').appendChild(ch);
-        labelHide(); if (U) { LS.__cosmos = U; U.hover(null); }
+        labelHide(); if (U) { LS.__cosmos = U; U.hover(null); textBox(); }
         requestAnimationFrame(() => { if (current !== ctl) return; fitTop(); const p = progressFromScroll(); if (U) { U.jump(p); U.kick(); let ret = null; try { ret = JSON.parse(sessionStorage.getItem('cz-return') || 'null'); sessionStorage.removeItem('cz-return'); } catch (e) { /* */ } if (ret && M[ret.id] && Date.now() - ret.at < 30 * 60 * 1000) U.returnFrom(ret.id); } else onProgress(p); });
       }
     };
@@ -474,7 +482,7 @@
       universe(stage, { onLoad: L => { const el = root.querySelector('.cz-load'); if (!el) return; if (L.failed) el.textContent = T('The astronaut could not load — the universe still works.', 'تعذّر تحميل رائد الفضاء'); else el.textContent = `${T('Preparing the universe', 'نجهّز الكون')} · ${L.worlds}/11 ${T('worlds', 'عوالم')}${L.astro ? '' : ' · ' + T('astronaut', 'رائد الفضاء')}…`; if (L.astro && L.worlds >= 11) { el.textContent = T('The universe is ready.', 'الكون جاهز.'); root.classList.add('is-ready'); } else if (L.astro && L.worlds >= 4) root.classList.add('is-ready'); },
         onNames: list => { const box = root.querySelector('.cz-names'); if (!list) { box.classList.remove('is-on'); return; } box.classList.add('is-on'); const hb = document.querySelector('header.at-spine'), topMin = (hb ? hb.getBoundingClientRect().bottom : 64) - box.getBoundingClientRect().top + 6; /* v46: never over the page header */ list.forEach(n => { if (!n) return; const el = box.querySelector(`[data-n="${n.id}"]`); el.style.transform = `translate3d(${Math.round(n.x)}px, ${Math.round(n.y)}px, 0) translate(-50%, 0)`; el.style.opacity = n.on && n.y > topMin ? '' : '0'; el.classList.toggle('is-focus', n.id === labelFocus.id); }); },
         onProgress, onLabel: labelShow, onHover: id => { if (!id) labelHide(); }, onArrive: arrive, onFlight, onAstronaut: ok => root.classList.toggle('has-astro', ok) }).then(u => {
-        if (current !== ctl && !(parked && parked.ctl === ctl)) { u.destroy(); return; } U = u; if (current === ctl) LS.__cosmos = u; root.classList.remove('is-loading'); root.classList.add('is-live'); const p = progressFromScroll(); u.jump(p);
+        if (current !== ctl && !(parked && parked.ctl === ctl)) { u.destroy(); return; } U = u; if (current === ctl) LS.__cosmos = u; textBox(); root.classList.remove('is-loading'); root.classList.add('is-live'); const p = progressFromScroll(); u.jump(p);
         let ret = null; try { ret = JSON.parse(sessionStorage.getItem('cz-return') || 'null'); sessionStorage.removeItem('cz-return'); } catch (e) { /* */ }
         if (ret && Date.now() - ret.at < 30 * 60 * 1000 && M[ret.id]) { /* Back restores the scroll position; once it has, pull the camera back out of the world we visited */ setTimeout(() => { if (current !== ctl) return; const y = Math.abs(scrollY - ret.y) > 40 && scrollY < 10 ? (scrollTo({ top: ret.y, behavior: 'instant' }), ret.y) : scrollY; u.jump(progressFromScroll()); u.returnFrom(ret.id); }, 120); }
       }).catch(err => { console.warn('cosmos: falling back to the painted universe', err); root.classList.remove('is-loading'); root.classList.add('cz--flat'); scenes.forEach(el => { const s = K[+el.dataset.i].scene; if (PATH[s] && !el.querySelector('.cz-orb')) el.insertAdjacentHTML('afterbegin', orb(s, true)); }); });

@@ -266,7 +266,7 @@
       fly(target, beside, ms) { st.flight = { t0: performance.now(), ms: ms * 1.25, p0: root.position.clone(), p1: beside.clone(), c: root.position.clone().lerp(beside, 0.5).add(tmp.set(0, 1.0, 0)), look: target.clone() }; },
       endFlight() { st.flight = null; st.off = null; },
       resetTrail() { st.off = null; st.uVel = 0; st.lead = 0; st.fresh = true; },
-      update({ u, dt, t, lookAt, still, camera, obstacles, near, opening }) {
+      update({ u, dt, t, lookAt, still, camera, obstacles, near, opening, textBox }) {
         if (!st.ready || !st.curve) return; dt = Math.max(1e-3, Math.min(0.25, dt)); camera.updateMatrixWorld();
         const du = (u - st.uPrev) / dt; st.uPrev = u; st.uVel += (du - st.uVel) * damp(4, dt);
         const travel = still ? 0 : clamp(Math.abs(st.uVel) * 9, 0, 1);
@@ -279,7 +279,7 @@
           st.curve.getPoint(clamp(u + st.lead, 0, 1), tmp); camera.worldToLocal(tmp); frame(tmp);
           /* while travelling the astronaut flies in a chase slot just ahead of the lens (seen from behind and a little to the side) */
           const ch = sstep(clamp(travel * 1.25, 0, 1)); if (ch > 0.001) { st.side = st.side || Math.sign(tmp.x || 1); if (Math.abs(tmp.x) > 0.6) st.side = Math.sign(tmp.x); tmp.lerp(tmp3.set(st.side * 0.85, -0.5, -3.4), ch * 0.85); }
-          if (obstacles && obstacles.length) keepClear(tmp, camera, obstacles, frame);
+          if ((obstacles && obstacles.length) || textBox) keepClear(tmp, camera, obstacles || [], frame, textBox);
           if (!st.off || st.fresh) { st.off = tmp.clone(); st.offV.set(0, 0, 0); st.fresh = false; }
           let urgent = false; const C = st.clear; if (C && st.off.z < -0.5) { const k = C.d / -st.off.z, x = st.off.x * k, y = st.off.y * k; for (let i = 0; i < C.list.length; i += 4) if (Math.hypot(x - C.list[i], y - C.list[i + 1]) < C.list[i + 2]) { urgent = true; break; } }
           const w = urgent ? 7 : 2.6; tmp2.subVectors(tmp, st.off).multiplyScalar(w * w).addScaledVector(st.offV, -2 * w); st.offV.addScaledVector(tmp2, dt);
@@ -313,7 +313,7 @@
         reflect(dt, still);
       },
       debug() { const O = st.out; let bad = 0; if (rig) rig.mesh.traverse(m => { const e = m.matrixWorld.elements; for (let i = 0; i < 16; i++) if (!Number.isFinite(e[i])) { bad++; break; } });
-        return { ready: st.ready, weights: O && Object.fromEntries(Object.entries(O.weights).map(([k, v]) => [k, +v.toFixed(3)])), thrust: O && { main: +O.thrust.main.toFixed(3), brake: +O.thrust.brake.toFixed(3), rcs: Object.fromEntries(Object.entries(O.thrust.rcs).map(([k, v]) => [k, +v.toFixed(3)])) }, gesture: O && O.gesture, input: st.in && { travel: +st.in.travel.toFixed(3), accel: +st.in.accel.toFixed(3), decel: +st.in.decel.toFixed(3), lat: +st.in.lat.toFixed(3), yaw: +st.in.yaw.toFixed(3), near: +st.in.near.toFixed(3) }, joints: O && Object.fromEntries(Object.entries(O.joints).map(([k, v]) => [k, v.map(x => +x.toFixed(3))])), nanTransforms: bad, nanGuards: st.nan, particles: thr ? thr.parts.NP : 0, envLive: !!envRig }; },
+        return { kc: st.kc, ready: st.ready, weights: O && Object.fromEntries(Object.entries(O.weights).map(([k, v]) => [k, +v.toFixed(3)])), thrust: O && { main: +O.thrust.main.toFixed(3), brake: +O.thrust.brake.toFixed(3), rcs: Object.fromEntries(Object.entries(O.thrust.rcs).map(([k, v]) => [k, +v.toFixed(3)])) }, gesture: O && O.gesture, input: st.in && { travel: +st.in.travel.toFixed(3), accel: +st.in.accel.toFixed(3), decel: +st.in.decel.toFixed(3), lat: +st.in.lat.toFixed(3), yaw: +st.in.yaw.toFixed(3), near: +st.in.near.toFixed(3) }, joints: O && Object.fromEntries(Object.entries(O.joints).map(([k, v]) => [k, v.map(x => +x.toFixed(3))])), nanTransforms: bad, nanGuards: st.nan, particles: thr ? thr.parts.NP : 0, envLive: !!envRig }; },
       dispose() { scene.remove(root); if (rig) { rig.mats.forEach(m => m.dispose()); rig.tex.forEach(x => x && x.dispose()); rig.mesh.traverse(m => m.geometry && m.geometry.dispose()); }
         if (thr) { thr.mats.forEach(m => m.dispose()); Object.values(thr.heat).forEach(m => m.dispose()); thr.outerMat.dispose(); thr.geos.forEach(g => g.dispose()); scene.remove(thr.parts.pts); thr.parts.g.dispose(); thr.parts.pm.dispose(); }
         if (envRig) { scene.remove(envRig.cam); envRig.rt.dispose(); } }
@@ -322,21 +322,35 @@
     /* keep the target clear of every world: in front of it along the line of sight, and away from its silhouette on screen */
     /* v44: the origin is at the boots, so the highest the origin may sit keeps the top of the helmet (~1.9 above it) below the page header (top 10% of the view) */
     function yTop(d, th) { return Math.max(-d * th * 0.64, d * th * 0.8 - 1.95 * root.scale.y); }
-    function keepClear(T, camera, obstacles, frame) {
+    function keepClear(T, camera, obstacles, frame, box) {
       const cp = camera.position, wv = tmp3;
       wv.copy(T); camera.localToWorld(wv);
       for (const ob of obstacles) { const L = tmp2.subVectors(wv, cp), len = L.length(); L.divideScalar(len); const ocx = ob.p.x - cp.x, ocy = ob.p.y - cp.y, ocz = ob.p.z - cp.z, along = ocx * L.x + ocy * L.y + ocz * L.z, d2 = ocx * ocx + ocy * ocy + ocz * ocz - along * along;
         if (along > 0 && d2 < ob.r * ob.r) { const nearD = along - Math.sqrt(ob.r * ob.r - d2); if (nearD < len && nearD > 3.2) wv.copy(cp).addScaledVector(L, nearD - 0.3); } }
       T.copy(wv); camera.worldToLocal(T); frame(T);
-      const d = -T.z, RA = 0.66, list = [];
-      for (const ob of obstacles) { wv.copy(ob.p); camera.worldToLocal(wv); if (wv.z > -0.5 || -wv.z < d - 0.2) continue; const k = d / -wv.z, rb = (ob.rb || ob.r * 0.6) * k; if (rb < 0.006 * d) continue; list.push(wv.x * k, wv.y * k, rb + RA, ((ob.rv || ob.rb || ob.r) * k) + RA); }
-      st.clear = list.length ? { list, d } : null; if (!list.length) { st.lastT = null; return; }
-      const cost = (x, y) => { let c = 0; for (let i = 0; i < list.length; i += 4) { const dd = Math.hypot(x - list[i], y - list[i + 1]); if (dd < list[i + 2]) c += 40 + (list[i + 2] - dd) * 60; if (dd < list[i + 3]) c += (list[i + 3] - dd) * 2.5; } return c; };
-      const ox = T.x, oy = T.y, lx = st.lastT ? st.lastT.x : ox, ly = st.lastT ? st.lastT.y : oy, hw = d * th0.v * th0.a * 0.74, hh = d * th0.v * 0.64;
-      let bx = ox, by = oy, best = cost(ox, oy) + 0.35 * Math.hypot(ox - lx, oy - ly);
-      if (best > 0.001) for (let r = 0.2; r <= 3.4; r += 0.2) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = clamp(ox + Math.cos(a) * r, -hw, hw), y = clamp(oy + Math.sin(a) * r, -hh, yTop(d, th0.v));
-        const c = cost(x, y) + 0.5 * Math.hypot(x - ox, y - oy) + 0.35 * Math.hypot(x - lx, y - ly); if (c < best) { best = c; bx = x; by = y; } }
-      T.x = bx; T.y = by; st.lastT = st.lastT || new THREE.Vector2(); st.lastT.set(bx, by);
+      /* plan the spot at a depth factor f (same direction from the lens, f× further): returns the cheapest place on
+         screen at that depth. Costs are in screen units (÷ depth) so different depths compare fairly. */
+      const d0 = -T.z, RA = 0.66, sc = root.scale.y, lastN = st.lastT, oxN = T.x / d0, oyN = T.y / d0;
+      const plan = f => { const d = d0 * f, list = [];
+        for (const ob of obstacles) { wv.copy(ob.p); camera.worldToLocal(wv); if (wv.z > -0.5 || -wv.z < d - 0.2) continue; const k = d / -wv.z, rb = (ob.rb || ob.r * 0.6) * k; if (rb < 0.006 * d) continue; list.push(wv.x * k, wv.y * k, rb + RA, ((ob.rv || ob.rb || ob.r) * k) + RA); }
+        /* the scene's text panel at this depth: the body (boots at the origin, ~1.95 tall, ~0.9 wide) must not cover the words */
+        const tb = box ? [box[0] * d * th0.v * th0.a, box[1] * d * th0.v, box[2] * d * th0.v * th0.a, box[3] * d * th0.v] : null;
+        const overText = (x, y) => { if (!tb) return 0; const ox = Math.min(x + 0.8 * sc, tb[2]) - Math.max(x - 0.8 * sc, tb[0]), oy = Math.min(y + 2.2 * sc, tb[3]) - Math.max(y - 0.45 * sc, tb[1]); return ox > 0 && oy > 0 ? ox * oy / (1.6 * 2.65 * sc * sc) : 0; }; /* arms, pack and jets included */
+        /* further than usual, a spot must also be outside every world's keep-out sphere (it would be pushed out of the view) */
+        const obs = f > 1 ? obstacles.map(ob => { wv.copy(ob.p); camera.worldToLocal(wv); return [wv.x, wv.y, wv.z, ob.r]; }) : null;
+        const cost = (x, y) => { let c = overText(x, y) * 260; if (obs) for (const o of obs) if (Math.hypot(x - o[0], y + 1 - o[1], -d - o[2]) < o[3]) { c += 400; break; } for (let i = 0; i < list.length; i += 4) { const dd = Math.hypot(x - list[i], y - list[i + 1]); if (dd < list[i + 2]) c += 40 + (list[i + 2] - dd) * 60; if (dd < list[i + 3]) c += (list[i + 3] - dd) * 2.5; } return c; };
+        const ox = oxN * d, oy = oyN * d, lx = lastN ? lastN.x * d : ox, ly = lastN ? lastN.y * d : oy, hw = Math.max(0.2, Math.min(d * th0.v * th0.a * 0.74, d * th0.v * th0.a * 0.92 - 0.6 * sc)), hh = d * th0.v * 0.64, mv = (x, y) => (0.5 * Math.hypot(x - ox, y - oy) + 0.35 * Math.hypot(x - lx, y - ly)) / f;
+        let bx = ox, by = oy, best = cost(ox, oy) + mv(ox, oy);
+        if (best > 0.001) for (let r = 0.2 * f; r <= 3.4 * f; r += 0.2 * f) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = clamp(ox + Math.cos(a) * r, -hw, hw), y = clamp(oy + Math.sin(a) * r, -hh, yTop(d, th0.v));
+          const c = cost(x, y) + mv(x, y); if (c < best) { best = c; bx = x; by = y; } }
+        return { f, d, list, bx, by, best: best + (f - 1) * 6, text: overText(bx, by) }; };
+      let P = plan(1);
+      /* where the text cannot be avoided at this distance (a phone's narrow, tall view), the astronaut drifts a little further off */
+      if (box && P.text > 0.02) for (const f of [1.35, 1.6, 1.8, 2.1, 2.4, 2.8]) { const Q = plan(f); if (Q.best < P.best) P = Q; if (Q.text <= 0.02) break; }
+      st.clear = P.list.length ? { list: P.list, d: P.d } : null;
+      st.kc = { f: P.f, text: +P.text.toFixed(2), d: +P.d.toFixed(2) };
+      if (P.f === 1 && !P.list.length && !box) { st.lastT = null; return; }
+      T.set(P.bx, P.by, -P.d); st.lastT = st.lastT || new THREE.Vector2(); st.lastT.set(P.bx / P.d, P.by / P.d);
     }
     const th0 = { v: 0.4, a: 1.6 };
 
