@@ -346,7 +346,11 @@
         return { f, d, list, bx, by, best: best + (f - 1) * 6, text: overText(bx, by) }; };
       let P = plan(1);
       /* where the text cannot be avoided at this distance (a phone's narrow, tall view), the astronaut drifts a little further off */
-      if (box && P.text > 0.02) for (const f of [1.35, 1.6, 1.8, 2.1, 2.4, 2.8]) { const Q = plan(f); if (Q.best < P.best) P = Q; if (Q.text <= 0.02) break; }
+      /* the full depth search runs every 10th frame; in between, only the depth it last chose is re-planned (cheap) */
+      st.kcN = (st.kcN || 0) + 1;
+      if (box && P.text > 0.02) { if (st.kcF > 1 && st.kcN % 10) { const Q = plan(st.kcF); if (Q.best < P.best) P = Q; }
+        else for (const f of [1.35, 1.6, 1.8, 2.1, 2.4, 2.8]) { const Q = plan(f); if (Q.best < P.best) P = Q; if (Q.text <= 0.02) break; } }
+      st.kcF = P.f;
       st.clear = P.list.length ? { list: P.list, d: P.d } : null;
       st.kc = { f: P.f, text: +P.text.toFixed(2), d: +P.d.toFixed(2) };
       if (P.f === 1 && !P.list.length && !box) { st.lastT = null; return; }
