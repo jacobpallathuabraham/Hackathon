@@ -344,17 +344,25 @@
         if (best > 0.001) for (let r = 0.2 * f; r <= 3.4 * f; r += 0.2 * f) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = clamp(ox + Math.cos(a) * r, -hw, hw), y = clamp(oy + Math.sin(a) * r, -hh, yTop(d, th0.v));
           const c = cost(x, y) + mv(x, y); if (c < best) { best = c; bx = x; by = y; } }
         return { f, d, list, bx, by, best: best + (f - 1) * 6, text: overText(bx, by) }; };
+      /* at rest the answer must not change: when the base target, the text box and the camera are exactly what they were
+         on the previous frame, the previous solution is reused (searching again could alternate between two equally good
+         spots and the astronaut would never settle) */
+      const key = [T.x, T.y, T.z].map(v => v.toFixed(3)).join() + '|' + (box ? box.map(v => v.toFixed(3)).join() : '') + '|' + camera.position.toArray().map(v => v.toFixed(3)).join() + '|' + obstacles.length;
+      if (st.kcKey === key && st.kcRes) { T.copy(st.kcRes); return; }
       let P = plan(1);
       /* where the text cannot be avoided at this distance (a phone's narrow, tall view), the astronaut drifts a little further off */
       /* the full depth search runs every 10th frame; in between, only the depth it last chose is re-planned (cheap) */
       st.kcN = (st.kcN || 0) + 1;
-      if (box && P.text > 0.02) { if (st.kcF > 1 && st.kcN % 10) { const Q = plan(st.kcF); if (Q.best < P.best) P = Q; }
-        else for (const f of [1.35, 1.6, 1.8, 2.1, 2.4, 2.8]) { const Q = plan(f); if (Q.best < P.best) P = Q; if (Q.text <= 0.02) break; } }
+      // hysteresis: once further off, stay there unless the near spot is clearly free of the text; switch depth only for a clear gain
+      const need = st.kcF > 1 ? P.text > 0.005 : P.text > 0.03;
+      if (box && need) { const C = st.kcF > 1 ? plan(st.kcF) : null; if (C && C.best < P.best + 1) P = C;
+        if (!C || !(st.kcN % 10)) for (const f of [1.35, 1.6, 1.8, 2.1, 2.4, 2.8]) { const Q = plan(f); if (Q.best < P.best - 1) P = Q; if (Q.text <= 0.02) break; } }
       st.kcF = P.f;
       st.clear = P.list.length ? { list: P.list, d: P.d } : null;
       st.kc = { f: P.f, text: +P.text.toFixed(2), d: +P.d.toFixed(2) };
       if (P.f === 1 && !P.list.length && !box) { st.lastT = null; return; }
       T.set(P.bx, P.by, -P.d); st.lastT = st.lastT || new THREE.Vector2(); st.lastT.set(P.bx / P.d, P.by / P.d);
+      st.kcKey = key; (st.kcRes = st.kcRes || new THREE.Vector3()).copy(T);
     }
     const th0 = { v: 0.4, a: 1.6 };
 
