@@ -122,7 +122,7 @@ const fact = n => (n <= 1 ? 1 : n * fact(n - 1));
   await t('World and chapter pages: tabs and level filter; blueprint shows objectives, prerequisites, concept map, 11 steps, mastery and next', async () => {
     await go('world/maths', '.uv-tabs');
     for (const tab of ['chapters', 'experiences', 'practice', 'cards', 'assess', 'overview']) { await p.click(`#lsView [data-wt="${tab}"]`); await p.waitForTimeout(150); assert.equal(await p.getAttribute(`#lsView [data-wt="${tab}"]`, 'aria-selected'), 'true'); }
-    await p.selectOption('#lsView [data-wl]', 'pg'); await p.waitForTimeout(150); assert.deepEqual(await p.$$eval('#lsView .uv-ch b', x => x.map(e => e.textContent)), ['Bayesian reasoning', 'Random processes and Monte Carlo']);
+    await p.selectOption('#lsView [data-wl]', 'pg'); await p.waitForTimeout(150); assert.deepEqual(await p.$$eval('#lsView .wj-node b', x => x.map(e => e.textContent)), ['Bayesian reasoning', 'Random processes and Monte Carlo']);
     await go('chapter/m-pc', '.uv-steps'); assert.equal(await p.$$eval('#lsView .uv-steps li', x => x.length), 11);
     const txt = await p.innerText('#lsView'); assert.match(txt, /multiplication principle/i); assert.match(txt, /Mastery/); assert.match(txt, /Next chapter: Probability/); assert.match(txt, /Commonly taught in/);
     assert.ok(await p.$('#lsView .uv-cmap'));

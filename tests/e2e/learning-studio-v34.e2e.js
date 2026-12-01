@@ -102,7 +102,7 @@ const ORDER = ['maths', 'physics', 'chemistry', 'biology', 'cs', 'geography', 'e
     assert.ok(ex.shown.length && ex.shown.every(id => ex.want.includes(id)), 'experiences filtered by level');
     await go('chapter/b-cells', 'h1'); await go('world/biology', '.uv-tabs'); assert.equal(await p.evaluate(() => [LS.__world.tab(), LS.__world.level()].join()), 'experiences,g11', 'tab and level remembered');
     await p.selectOption('[data-wl]', 'all'); await p.click('[data-wt="overview"]'); await p.waitForTimeout(300);
-    assert.match(await p.innerText('.s34-side'), /0 \/ 6\s*chapters explored/); assert.match(await p.innerText('.s34-next'), /A good place to start[\s\S]*Cells and transport/i);
+    assert.match(await p.innerText('.wj-side'), /0 \/ 6\s*chapters explored/); assert.match(await p.innerText('.wj-next'), /A good place to start[\s\S]*Cells and transport/i);
   });
 
   await t('Subject page on a phone: the tab bar fits the screen and scrolls; every tab is reachable and the indicator follows', async () => {

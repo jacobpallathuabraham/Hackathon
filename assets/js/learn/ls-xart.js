@@ -59,6 +59,26 @@
   const FALLBACK = { physics: 'forces', chemistry: 'molecule', biology: 'cell', maths: 'graph', geography: 'globe', history: 'timeline', english: 'book', languages: 'speech', cs: 'code', social: 'society', more: 'neuron' };
   const byName = Object.fromEntries(M.map(m => [m[0], m[2]]));
   LS.xartById = LS.xartById || {};
+  /* v48: every Mathematics chapter has its own drawing of the idea it teaches (animated only on hover / focus, like the
+     rest): a dot riding a line with its rise and run, a projectile on its parabola, a radius sweeping out a sine wave… */
+  const AX = '<path class="ln thin" style="opacity:.35" d="M8 66H72M14 72V8"/>';
+  Object.assign(LS.xartById, {
+    'm-linear': AX + '<path class="ln thin dash" d="M30 50H50V33"/><path class="ln c3 draw" d="M12 64L70 14"/><circle class="dot mv" r="3.2" style="offset-path:path(\'M12 64L70 14\')"/>',
+    'm-quadratics': AX + '<path class="ln thin dash" style="opacity:.5" d="M40 10V66"/><path class="ln c2 draw" d="M14 64Q40 -4 66 64"/><circle class="hl" cx="40" cy="30" r="3"/><circle class="dot mv" r="3.2" style="offset-path:path(\'M14 64Q40 -4 66 64\')"/>',
+    'm-transform': AX + '<path class="ln thin dash" style="opacity:.55" d="M16 60Q30 18 44 60"/><path class="ln c3 bob" d="M34 52Q48 10 62 52"/><path class="ar" d="M32 40l9-6" />',
+    'm-trig': '<circle class="ln thin" cx="22" cy="40" r="14"/><path class="ln thin" style="opacity:.35" d="M6 40H76"/><g class="sp" style="transform-origin:22px 40px"><path class="ar" d="M22 40h14"/><circle class="hl" cx="36" cy="40" r="3"/></g><path class="ln c2 draw" d="M40 40C45 26 50 26 55 40S65 54 70 40"/>',
+    'm-diff': AX + '<path class="ln c2" d="M12 62C30 60 44 46 70 14"/><path class="ln c3 lean" style="transform-origin:46px 40px" d="M30 54L64 24"/><circle class="hl" cx="46" cy="40" r="3.2"/>',
+    'm-int': AX + '<g class="bars fill">' + [16, 24, 32, 40, 48, 56].map((x, i) => `<rect x="${x}" y="${58 - [6, 11, 17, 24, 32, 41][i]}" width="7" height="${[6, 11, 17, 24, 32, 41][i] + 8}" style="animation-delay:-${i * 0.2}s"/>`).join('') + '</g><path class="ln c3" d="M14 60C34 56 50 40 66 14"/>',
+    'm-odes': AX + '<g class="ln thin" style="opacity:.5">' + [20, 34, 48, 62].map(x => [56, 44, 32, 20].map(y => `<path d="M${x - 3} ${y + (x - 14) / 30} L${x + 3} ${y - (x - 14) / 30 - (64 - y) / 14}"/>`).join('')).join('') + '</g><path class="ln c2 draw" d="M14 62C40 60 54 50 68 12"/>',
+    'm-pc': '<g class="bob"><circle class="hl" cx="20" cy="40" r="8"/></g><g class="bob2"><circle cx="40" cy="40" r="8" class="c2f"/></g><g class="bob"><circle cx="60" cy="40" r="8" class="c3f"/></g><path class="ln thin dash" d="M20 56C28 66 52 66 60 56"/><path class="ln thin dash" d="M20 24C28 14 52 14 60 24"/>',
+    'm-probability': '<g class="sp2" style="transform-origin:34px 38px"><rect class="fill" x="20" y="24" width="28" height="28" rx="6"/><circle class="dot" cx="27" cy="31" r="2.6"/><circle class="dot" cx="34" cy="38" r="2.6"/><circle class="dot" cx="41" cy="45" r="2.6"/></g><g class="bars">' + [0, 1, 2, 3, 4, 5].map(i => `<rect class="hl" x="${52 + i * 4}" y="${60 - [9, 10, 8, 10, 9, 11][i]}" width="3" height="${[9, 10, 8, 10, 9, 11][i]}" style="animation-delay:-${i * 0.25}s"/>`).join('') + '</g><path class="ln thin" d="M50 60H76"/>',
+    'm-stats': AX + '<g class="bars">' + [4, 10, 18, 26, 20, 12, 6].map((h, i) => `<rect class="hl" x="${17 + i * 8}" y="${66 - h * 1.6}" width="6" height="${h * 1.6}" style="opacity:.75;animation-delay:-${i * 0.18}s"/>`).join('') + '</g><path class="ln c3 dash" d="M44 14V66"/>',
+    'm-bayes': '<circle class="fill" cx="31" cy="40" r="18"/><circle class="fill" cx="49" cy="40" r="18"/><path class="hl pulse" style="transform-origin:40px 40px" d="M40 25.6A18 18 0 0 1 40 54.4A18 18 0 0 1 40 25.6Z"/>',
+    'm-geometry': '<path class="ln thin dash" d="M14 62A30 30 0 0 1 44 18"/><path class="ln thin dash" d="M66 62A30 30 0 0 0 36 18"/><path class="ln c3 draw" d="M14 62H66L40 18Z"/><circle class="hl" cx="40" cy="18" r="3"/><circle class="dot" cx="14" cy="62" r="2.6"/><circle class="dot" cx="66" cy="62" r="2.6"/>',
+    'm-vectors': '<path class="ln thin" style="opacity:.3" d="M8 66H72M14 72V8"/><path class="ln c2" d="M14 64L40 46"/><path class="ln c2" d="M35 47l5-1-2 5"/><path class="ln c3" d="M40 46L58 18"/><path class="ln c3" d="M53 20l5-2 0 5"/><path class="ln dash pulse" style="transform-origin:36px 41px" d="M14 64L58 18"/>',
+    'm-discrete': '<path class="ln thin" d="M16 22L40 14L64 26L54 56L26 58L16 22M40 14L54 56M26 58L64 26"/>' + [[16, 22], [40, 14], [64, 26], [54, 56], [26, 58]].map(([x, y], i) => `<circle class="${i % 2 ? 'hl' : 'dot'} pulse${i % 2 ? '2' : ''}" style="transform-origin:${x}px ${y}px" cx="${x}" cy="${y}" r="4"/>`).join(''),
+    'm-stochastic': AX + '<path class="ln c2 draw" d="M14 40l6-6 6 4 6-10 6 6 6 12 6-8 6 4 6-14"/><path class="ln thin dash" style="opacity:.55" d="M14 40H72"/><circle class="hl blink" cx="68" cy="28" r="3"/>'
+  });
   LS.xmotif = (id, text, subject) => { const s = (String(id || '') + ' ' + String(text || '')).toLowerCase(); const m = M.find(q => q[1].test(s)); return m ? m[0] : (FALLBACK[subject] || 'forces'); };
   LS.xart = (id, text, subject) => `<svg viewBox="0 0 80 80" aria-hidden="true" focusable="false">${LS.xartById[id] || byName[LS.xmotif(id, text, subject)]}</svg>`;
 
