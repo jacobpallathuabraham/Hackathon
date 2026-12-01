@@ -145,7 +145,7 @@ No homepage, other subject or unrelated page was edited.
 `node --test tests/unit/*.test.js`: **291 / 291 passed** (run on the final code).
 
 ## 12. Browser tests
-See *Regression status* at the end; it is filled in from the final run.
+New suite `math-v49`: **21 / 21 passed** (accuracy against independent formulas, controls, discovery steps, Reset, 3D ready, phone fit, chapter links, reduced motion, no page errors). Full results below.
 
 ## 13. Visual QA
 - Every new and upgraded experience was screenshotted in the running app and reviewed:
@@ -181,3 +181,24 @@ See *Regression status* at the end; it is filled in from the final run.
 - The 3D transformation environment uses fixed operations (90° turns about the axes, reflection in the coordinate planes, ×2, one translation), not free parameters.
 - `unit-circle`, `solids-nets`, `probability-lab`, `derivative-lab` and `integral-lab` keep their earlier visual style. They work, but they are not restyled on the v48 dark "lab" layer.
 - The two suites that failed earlier are described under *Regression status*.
+
+## Regression status (final code)
+Full run of 22 browser suites. Then, after the last code changes (decks and assessments for the new chapters, vector, factorising and transformation additions), every suite that could be affected was run again.
+
+**21 of 22 suites pass:**
+- math-v49 21/21, math-v48 10/10;
+- learning-studio-v29 18/18, learning-studio-v34 15/15;
+- circular-motion 32/32, learn-inspect 14/14;
+- ls-back-v48, games-nav-v48, learning-studio;
+- learning-studio v21, v22, v23, v24, v26, v27, v28;
+- a11y, **a11y-centre**, v10, nav, cosmos-v44.
+
+**Found and fixed during the regression:**
+- v29, v34 and circular-motion first failed because the two new chapters had no flashcard deck or assessment. Both were written (6 cards and 4 questions each).
+- learn-inspect first failed because the static guide was out of date; it was rebuilt.
+
+**The two suites that failed previously:**
+- **a11y-centre now passes.** The cross-page transition error seen in v48 did not occur in this run. Nothing outside the Mathematics World was changed for it.
+- **learning-studio-v30**: 20 of 21 checks pass. The failing check is *reduced motion: entering a world*: Playwright waits 40 s for the "Enter chemistry" button on the cosmos home page to become stable and times out. It fails the same way on the v48 starting commit. It concerns the Studio home universe, not the Mathematics World, and was left unchanged.
+
+Unit tests: **291 / 291**. Content validator: **0 errors, 0 to review**.
