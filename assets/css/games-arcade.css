@@ -161,3 +161,4 @@ html.a11y-still .games-page .gm-arena .gm-card { transform: none; }
 html.a11y-still .games-page .q-bg *, html.a11y-still .games-page .gm-orbit__ring, html.a11y-still .games-page .gm-orbit__ring span { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .games-page .gm-intro, .games-page .gm-p__stage.is-in, .games-page .gm-p__fb.is-ok, .games-page .gm-burst i { animation: none !important; } }
 html.a11y-still .games-page .gm-intro, html.a11y-still .games-page .gm-p__stage.is-in, html.a11y-still .games-page .gm-p__fb.is-ok { animation: none !important; }
+@media (max-width: 560px) { .games-page .gm-arena .gm-meta { gap: 2px 10px; } .games-page .gm-arena .gm-meta > span + span::before { display: none; } }
