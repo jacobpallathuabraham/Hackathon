@@ -257,7 +257,7 @@
     connect: [{ label: 'Integration explorer', href: '#/exp/integral-lab' }, { label: 'Differentiation explorer', href: '#/exp/derivative-lab' }, { label: 'Integration chapter', href: '#/chapter/m-int' }],
     simplified: 'Speed in a straight line (no reversing), so distance and displacement are the same. Rectangles use the speed at the left end of each strip.',
     build(host, c) {
-      const S = K.stage(host, 800, 520, 'mx-stage'); const st = { p: 'trip', t: 8, rect: true, N: 6 }; const ts = K.spring(8, 6); const TM = 14;
+      const S = K.stage(host, 800, 540, 'mx-stage'); const st = { p: 'trip', t: 8, rect: true, N: 6 }; const ts = K.spring(8, 6); const TM = 14;
       const eqEl = panel(host, 'mx-eqbar');
       const ctl = K.controls(host, [{ k: 'chips', id: 'p', label: T('Journey', 'الرحلة'), opts: Object.keys(PROF).map(k => [k, PROF[k].n]), val: 'trip' }, { k: 'range', id: 't', label: T('Time t', 'الزمن t'), min: 0, max: TM, step: 0.1, val: 8, d: 1, unit: ' s' },
         { k: 'row' }, { k: 'toggle', id: 'rect', label: T('Approximate with rectangles', 'قرّب بالمستطيلات'), val: true }, { k: 'btn', id: 'drive', label: T('Drive', 'قُد'), accent: true }, { k: 'end' }, { k: 'range', id: 'N', label: T('Number of rectangles', 'عدد المستطيلات'), min: 1, max: 60, step: 1, val: 6, unit: '' }], (id, v) => {
@@ -266,7 +266,7 @@
       const riemann = (P, t, N) => { if (t <= 0) return 0; const h = t / N; let s = 0; for (let i = 0; i < N; i++) s += P.v(i * h) * h; return s; };
       const M = K.motor(c, host, (dt, sim) => {
         if (sim) { st.t = Math.min(TM, st.t + dt * 2); ts.set(st.t, true); ctl.set('t', +st.t.toFixed(1)); if (st.t >= TM) M.pause(); }
-        const G = S.g, W = 800, P = PROF[st.p], t = ts.v; MX.lab(G, W, 520, 'rgba(45,212,191,.12)');
+        const G = S.g, W = 800, P = PROF[st.p], t = ts.v; MX.lab(G, W, 540, 'rgba(45,212,191,.12)');
         // the road: the car at s(t) out of the trip's total
         const sMax = Math.max(P.s(TM), 1), rx = s => 60 + s / sMax * 680; G.fillStyle = '#1b2244'; G.fillRect(40, 22, 730, 26); G.strokeStyle = 'rgba(255,255,255,.3)'; G.setLineDash([14, 12]); G.beginPath(); G.moveTo(40, 35); G.lineTo(770, 35); G.stroke(); G.setLineDash([]);
         G.fillStyle = C.area; G.globalAlpha = 0.35; G.fillRect(60, 32, rx(P.s(t)) - 60, 6); G.globalAlpha = 1; G.save(); G.translate(rx(P.s(t)), 33); G.fillStyle = C.real; G.beginPath(); G.roundRect ? G.roundRect(-18, -9, 36, 14, 5) : G.rect(-18, -9, 36, 14); G.fill(); G.fillStyle = '#0f172a'; [-10, 10].forEach(x => { G.beginPath(); G.arc(x, 6, 4, 0, 7); G.fill(); }); G.restore();
