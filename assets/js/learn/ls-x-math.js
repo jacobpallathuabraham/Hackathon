@@ -215,7 +215,7 @@
         const by = 230; G.strokeStyle = Pl.ink; G.lineWidth = 2; G.beginPath(); G.moveTo(X(r.min), by); G.lineTo(X(r.q1), by); G.moveTo(X(r.q3), by); G.lineTo(X(r.max), by); G.moveTo(X(r.min), by - 12); G.lineTo(X(r.min), by + 12); G.moveTo(X(r.max), by - 12); G.lineTo(X(r.max), by + 12); G.stroke();
         G.fillStyle = Pl.violet; G.globalAlpha = 0.25; G.fillRect(X(r.q1), by - 22, X(r.q3) - X(r.q1), 44); G.globalAlpha = 1; G.strokeRect(X(r.q1), by - 22, X(r.q3) - X(r.q1), 44); G.strokeStyle = Pl.green; G.lineWidth = 3; G.beginPath(); G.moveTo(X(r.med), by - 22); G.lineTo(X(r.med), by + 22); G.stroke();
         K.text(G, T('box plot', 'مخطط الصندوق'), 40, 290, { c: Pl.muted, s: 11 });
-        read.innerHTML = IL(`n = **${r.n}** · mean **${fmt(r.mean, 2)}** · median **${fmt(r.med, 1)}** · range **${r.max - r.min}** · IQR **${fmt(r.q3 - r.q1, 1)}** · standard deviation **${fmt(r.sd, 2)}** (population).`);
+        read.innerHTML = IL(`n = **${r.n}** · mean **${fmt(r.mean, 2)}** · median **${fmt(r.med, 1)}** · range **${r.max - r.min}** · IQR **${fmt(r.q3 - r.q1, 1)}** (quartiles by linear interpolation; the "median of each half" method gives ${(() => { const s2 = d.slice().sort((a, b) => a - b), n2 = s2.length, md = a => { const k = a.length; return k % 2 ? a[(k - 1) / 2] : (a[k / 2 - 1] + a[k / 2]) / 2; }; return fmt(md(s2.slice(Math.ceil(n2 / 2))) - md(s2.slice(0, Math.floor(n2 / 2))), 1); })()}) · standard deviation **${fmt(r.sd, 2)}** (population).`);
       }).add(smn, smd);
       M.draw();
       return { destroy() { S.destroy(); }, reset() { d = START.slice(); M.draw(); }, _stats: st, _set: v => { d = v.slice(); M.draw(); },
