@@ -18,3 +18,29 @@
 .mx-guide__body p { margin: 0 0 10px; line-height: 1.55; }
 .mx-guide__row { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 560px) { .mx-eq { font-size: .95rem; } .mx-guide__tabs button { padding: 6px 9px; } }
+
+/* ---------- v49 Algebra Tiles Studio ---------- */
+.atl-ws { display: grid; gap: 10px; margin-top: 8px; }
+.atl-pal { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.atl-pal__b { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 5px 12px 5px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 650 .9rem var(--f-mono, ui-monospace, monospace); cursor: pointer; }
+.atl-pal__b:hover { border-color: var(--accent); } .atl-pal__b:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.atl-pal__b .atl-tile { position: static; transform: none !important; pointer-events: none; font-size: 0; }
+.atl-pal__b .atl-tile--x2 { width: 18px; height: 18px; } .atl-pal__b .atl-tile--x { width: 22px; height: 7px; } .atl-pal__b .atl-tile--u { width: 8px; height: 8px; }
+.atl-pal__sp { flex: 1; }
+.atl-board { position: relative; height: 340px; border-radius: 18px; overflow: hidden; touch-action: none; background: radial-gradient(90% 80% at 50% 0%, rgba(96,165,250,.14), transparent 60%), linear-gradient(180deg, #111735, #090d20); box-shadow: inset 0 0 0 1px rgba(140,160,255,.16); background-size: auto, auto; }
+.atl-board::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(160,175,255,.14) 1px, transparent 1px); background-size: 18px 18px; pointer-events: none; }
+.atl-tile { position: absolute; left: 0; top: 0; display: grid; place-items: center; border-radius: 5px; font: 750 12px var(--f-mono, ui-monospace, monospace); color: #0b1020; cursor: grab; user-select: none; box-shadow: 0 6px 14px -8px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,255,255,.35); transition: transform .45s cubic-bezier(.16,1,.3,1), opacity .35s, box-shadow .2s; }
+.atl-tile--x2 { width: 64px; height: 64px; background: #60a5fa; } .atl-tile--x { width: 64px; height: 18px; background: #34d399; font-size: 10px; } .atl-tile--u { width: 18px; height: 18px; background: #fbbf24; font-size: 9px; }
+.atl-tile.is-neg { background: #f87171; }
+.atl-tile.is-drag { cursor: grabbing; transition: none; box-shadow: 0 14px 26px -10px rgba(0,0,0,.9), 0 0 0 2px #fff; z-index: 2; }
+.atl-tile.is-new { opacity: 0; } .atl-tile.is-gone { opacity: 0; } .atl-tile.is-pair { box-shadow: 0 0 0 3px #fff, 0 0 18px #fff; }
+.atl-tile:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.atl-expr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; padding: 10px 14px; border-radius: 14px; background: #0f1430; color: #e8ecff; border: 1px solid rgba(140,160,255,.18); }
+@media (prefers-reduced-motion: reduce) { .atl-tile { transition: none; } }
+
+/* ---------- v49 3D stages ---------- */
+.mx3-stage { position: relative; border-radius: 18px; overflow: hidden; background: #0b1026; box-shadow: 0 24px 60px -34px rgba(8,12,40,.8), inset 0 0 0 1px rgba(140,160,255,.14); }
+.mx3-stage .ls-loading { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; color: #c7d2fe; }
+.mx3-stage .x3-wrap { width: 100%; } .mx3-stage .x3-cv { display: block; width: 100%; cursor: grab; } .mx3-stage .x3-cv:active { cursor: grabbing; }
+.mx3-stage .x3-cv:focus-visible { outline: 3px solid #93c5fd; outline-offset: -3px; }
+.mx3-flat { margin-top: 10px; }
