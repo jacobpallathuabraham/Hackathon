@@ -131,7 +131,10 @@
      to it, which put the student at the top. It gets its own stamp the moment it is used. */
   const ensureStamp = () => { const st = history.state && history.state.lsi; if (st == null || !S.e[st]) stamp(); else if (st !== cur) cur = st; };
   let recT = 0;
-  const record = () => { recT = 0; if (location.href !== seenHref) return; ensureStamp(); if (S.e[cur]) { S.e[cur].y = Math.round(scrollY); save(); } };
+  // while a restore is still waiting for the page to grow, the browser's clamped scroll positions are not the student's: never
+  // record them over the position being restored
+  let restoring = 0;
+  const record = () => { recT = 0; if (location.href !== seenHref || (restoring && performance.now() < restoring)) return; ensureStamp(); if (S.e[cur]) { S.e[cur].y = Math.round(scrollY); save(); } };
   addEventListener('scroll', () => { if (!recT) recT = setTimeout(record, 160); }, { passive: true });
   addEventListener('pagehide', () => { if (location.href === seenHref) { if (S.e[cur]) { S.e[cur].y = Math.round(scrollY); S.e[cur].st = capture(); } save(); } });
   document.addEventListener('click', e => { if (e.target.closest('a[href], [data-ls-back]')) ensureStamp(); }, true);
@@ -150,14 +153,15 @@
     // animation ends, so #lsView never keeps a transform (that would re-anchor position:fixed children).
     if (!reduced() && view && !area0(view)) { view.classList.remove('ls-in-fwd', 'ls-in-back'); void view.offsetWidth; view.classList.add(dir === 'back' || dir === 'up' ? 'ls-in-back' : 'ls-in-fwd'); clearTimeout(view.__inT); view.__inT = setTimeout(() => view.classList.remove('ls-in-fwd', 'ls-in-back'), 400); }
     if (dir !== 'back') return;
-    const E = S.e[cur] || {}; let userScrolled = false; const onUser = () => { userScrolled = true; }; ['wheel', 'touchmove', 'keydown', 'mousedown'].forEach(t => addEventListener(t, onUser, { once: true, passive: true }));
+    const E = S.e[cur] || {}; let userScrolled = false; const onUser = () => { userScrolled = true; restoring = 0; };
+    restoring = E.y ? performance.now() + 4000 : 0; ['wheel', 'touchmove', 'keydown', 'mousedown'].forEach(t => addEventListener(t, onUser, { once: true, passive: true }));
     // the scroll itself was already set before the first paint (LS.scrollTarget below). Here: put the page's filters back,
     // return focus to the link used to leave, and — only if a lazily-built page was still too short to reach the saved
     // position — finish the restore once, when it has grown. Never a second jump once the position is right.
-    const settle = () => { if (userScrolled || !E.y) return; if (Math.abs(scrollY - E.y) > 3) LS.scrollTo(E.y); };
+    const settle = () => { if (userScrolled || !E.y) return; if (Math.abs(scrollY - E.y) > 3) { if (document.documentElement.scrollHeight - innerHeight >= E.y) LS.scrollTo(E.y); } else restoring = 0; };
     const final = () => { if (userScrolled) return; restore(E.st); settle(); if (E.link) { const a = view && view.querySelector(`a[href="${CSS.escape(E.link).replace(/\\\//g, '/')}"]`) || (view && [...view.querySelectorAll('a[href]')].find(x => x.getAttribute('href') === E.link)); if (a) a.focus({ preventScroll: true }); } };
     restoreT.push(setTimeout(final, 60));
-    if (E.y && Math.abs(scrollY - E.y) > 3) { const ro = new ResizeObserver(() => { if (userScrolled || Math.abs(scrollY - E.y) <= 3) { ro.disconnect(); return; } if (document.documentElement.scrollHeight - innerHeight >= E.y) { LS.scrollTo(E.y); ro.disconnect(); } }); ro.observe(document.body); restoreT.push(setTimeout(() => ro.disconnect(), 4000)); }
+    if (E.y && Math.abs(scrollY - E.y) > 3) { const ro = new ResizeObserver(() => { if (userScrolled || Math.abs(scrollY - E.y) <= 3) { ro.disconnect(); restoring = 0; return; } if (document.documentElement.scrollHeight - innerHeight >= E.y) { LS.scrollTo(E.y); ro.disconnect(); restoring = 0; } }); ro.observe(document.body); restoreT.push(setTimeout(() => ro.disconnect(), 4000)); }
   });
   const area0 = v => !!v.querySelector(':scope > .cz'); /* the universe has its own entrance */
   // read by the router right after it renders a page: where that page should be scrolled to before it is painted

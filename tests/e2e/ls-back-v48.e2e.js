@@ -13,13 +13,16 @@ const BASE = process.env.ERLY_BASE || 'http://localhost:8765/';
 
 (async () => {
   const browser = await chromium.launch();
-  const errors = []; let pass = 0, fail = 0;
+  const errors = [], otherErrors = []; let pass = 0, fail = 0;
   const t = async (name, fn) => { try { await fn(); pass++; console.log('  ✓ ' + name); } catch (e) { fail++; console.log('  ✗ ' + name + '\n     ' + String(e.message).split('\n').slice(0, 4).join('\n     ')); } };
   const mk = async () => {
     const c = await browser.newContext({ viewport: { width: 1280, height: 860 } });
     await c.addInitScript(() => { sessionStorage.setItem('acubins-role', 'student'); sessionStorage.setItem('ls-entered', '1'); localStorage.setItem('erly-cosmos', 'flat'); localStorage.setItem('erly-learn-consent', 'session'); });
     const p = await c.newPage(); p.setDefaultTimeout(30000);
-    p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|GL Driver|GPU stall|WebGL/.test(m.text())) errors.push(m.text()); });
+    // errors are attributed to the page they happened on: this suite tests the Studio, and one scenario briefly visits another
+    // page of the site (handwriting.html), whose own errors are reported separately rather than counted as Studio failures
+    const on = msg => { (/learn\.html/.test(p.url()) ? errors : otherErrors).push(msg + ' @' + p.url().split('/').pop()); };
+    p.on('pageerror', e => on(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|GL Driver|GPU stall|WebGL/.test(m.text())) on(m.text()); });
     return p;
   };
   const Y = p => p.evaluate(() => Math.round(scrollY));
@@ -114,6 +117,6 @@ const BASE = process.env.ERLY_BASE || 'http://localhost:8765/';
     await p.context().close();
   });
 
-  await t('no page errors', async () => { if (errors.length) console.log('     ' + errors.map(e => e.slice(0, 220)).join('\n     ')); assert.equal(errors.length, 0); });
+  await t('no page errors in the Studio', async () => { if (otherErrors.length) console.log('     (outside the Studio, not counted: ' + otherErrors.map(e => e.slice(0, 160)).join(' | ') + ')'); if (errors.length) console.log('     ' + errors.map(e => e.slice(0, 220)).join('\n     ')); assert.equal(errors.length, 0); });
   console.log(`\n${pass}/${pass + fail} passed`); await browser.close(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
