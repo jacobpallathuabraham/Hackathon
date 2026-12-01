@@ -119,8 +119,13 @@ equation balance, solids & nets (cube volume, area, Euler), line builder, functi
   assertions).
 - Control audit of every maths experience and maths model: see B8.
 
-### B8. Control audit
-PENDING
+### B8. Control audit (all maths experiences and models, run after the changes)
+- **25 maths experiences** (20 existing + 5 new): every visible slider driven to min / max / middle, every select,
+  up to 24 buttons each (45 controls, 360 button presses), then Reset. Page errors: **0**. Dead controls: **0**.
+  Reset restores the opening values in **all 25**. The only flag: the unit circle shows "tan θ undefined" at 90° —
+  correct mathematics.
+- **52 Visual Lab maths models**: 186 controls exercised, page errors **0**, dead controls **0**. Dedicated Reset
+  check: **50 / 52 restore exactly**; `secant` and `parametric` animate their own h / time by design.
 
 ### B9. What is not done (honest scope)
 - The **20 existing** maths experiences and **52 models** were audited (controls, Reset, errors, numbers) but **not
@@ -132,5 +137,15 @@ PENDING
 - Algebra tiles: **not implemented** (the Equation Balance Studio already covers balance-based solving).
 - Performance on real devices is **untested**; the new experiences use the kit's single sleeping animation loop.
 
-## Regression status
-PENDING
+## Regression status (final run, after all changes)
+- e2e: **18 of 20 suites passed** — math-v48, ls-back-v48, games-nav-v48, v10, nav, learning-studio, learn-inspect,
+  learning-studio v21, v22, v23, v24, v26, v27, v28, v29, v34, circular-motion, a11y.
+- **learning-studio-v30**: 20 of 21 checks pass; the "reduced motion: entering a world" check times out (40 s click
+  wait in the software renderer) — it fails the same way on the starting commit.
+- **a11y-centre**: fails on a page error from the site-wide cross-page transition on pages outside the Learning Studio
+  — it fails the same way on the starting commit; not changed (protected pages).
+- **cosmos-v44**: an earlier run found the astronaut no longer came to rest beside every world (caused by this
+  session's text-avoidance change); fixed (placement reused when nothing moved + hysteresis); re-run **11/11 passed**.
+- Unit tests: **291 / 291 passed**. Content validator: **0 errors · 0 to review**.
+- Not run this time: the suites for pages outside the Learning Studio (chat, Noor, companion, ink, visuals…), which
+  need the live model gateway or other sites and failed identically on the starting commit in the previous report.
