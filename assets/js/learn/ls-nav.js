@@ -30,6 +30,12 @@
   const stamp = () => { cur = ++S.max; try { history.replaceState(Object.assign({}, history.state || {}, { lsi: cur }), ''); } catch (e) { /* none */ } S.e[cur] = { r: hashRoute() }; Object.keys(S.e).forEach(k => { if (+k > cur) delete S.e[k]; }); save(); };
   if (cur == null) stamp(); else { S.e[cur] = Object.assign(S.e[cur] || {}, { r: hashRoute() }); save(); }
   let dir = 'new', busy = 0;
+  /* v48: a refresh, or coming back to the Studio from another page with the browser's Back/Forward when the browser did
+     not keep the page in its back/forward cache, rebuilds the whole page. The entry's own saved position is restored
+     then too (the same path as Back), instead of starting at the top. A new visit (a link, a typed address) starts at
+     the top. */
+  const navType = (() => { try { const n = performance.getEntriesByType('navigation')[0]; return n ? n.type : ''; } catch (e) { return ''; } })();
+  if ((navType === 'reload' || navType === 'back_forward') && S.e[cur] && S.e[cur].y > 0 && S.e[cur].r === hashRoute()) dir = 'back';
 
   /* ---------- where am I: breadcrumbs and the logical parent ---------- */
   const subj = id => (LS.subjectsList || []).find(s => s.id === id);
@@ -90,7 +96,7 @@
     const v = document.getElementById('lsView'); if (!v || /^exp\//.test(S.e[cur] && S.e[cur].r || '')) return null; // experiences rebuild their own model; lists and pages keep their choices
     // only view filters (chip groups, tabs) are restored — never an answer, an activity or anything inside an experience:
     // re-clicking those would act on the student's behalf
-    const safe = el => !el.closest('form, .at-x, .ls-act, .ls-q, .act, [data-qid], [data-q], .lsi-q, .ls-practice__q, .ls-run') && !!el.closest('[role="group"], [role="radiogroup"], [role="tablist"], .dx-filter') && !/answer|option|choice/i.test(el.className + ' ' + (el.closest('[role]') || {}).className);
+    const safe = el => !el.closest('form, .at-x, .ls-act, .ls-q, .act, [data-qid], [data-q], .lsi-q, .ls-practice__q, .ls-run') && !!el.closest('[role="group"], [role="radiogroup"], [role="tablist"], .dx-filter, .at-kinds') /* v48: + the Reading page's kind filter (a toolbar — other toolbars, e.g. an editor's, are never re-clicked) */ && !/answer|option|choice/i.test(el.className + ' ' + (el.closest('[role]') || {}).className);
     const pressed = [...v.querySelectorAll('[aria-pressed="true"], [aria-checked="true"]')].filter(safe).map(sig).filter(Boolean);
     const fields = [...v.querySelectorAll('input[type="search"], input[type="text"]:not([readonly])')].map(i => { const s = i.id ? '#' + CSS.escape(i.id) : (i.className ? 'input.' + [...i.classList].map(c => CSS.escape(c)).join('.') : null); return s && i.value ? [s, i.value] : null; }).filter(Boolean);
     return pressed.length || fields.length ? { pressed, fields } : null;
@@ -119,6 +125,16 @@
     root.classList.toggle('ls-nav-back', dir === 'back' || dir === 'up'); root.classList.toggle('ls-nav-fwd', dir !== 'back' && dir !== 'up');
   };
   let replacing = false;
+  /* v48: the position is also recorded while the student scrolls (and when the page is hidden), so a refresh or a
+     cross-page Back has it. And a history entry that arrived WITHOUT a hashchange — the same Studio address opened again
+     from a full link, typed, or re-entered — has no stamp: it used to be treated as a brand-new page when Back returned
+     to it, which put the student at the top. It gets its own stamp the moment it is used. */
+  const ensureStamp = () => { const st = history.state && history.state.lsi; if (st == null || !S.e[st]) stamp(); else if (st !== cur) cur = st; };
+  let recT = 0;
+  const record = () => { recT = 0; if (location.href !== seenHref) return; ensureStamp(); if (S.e[cur]) { S.e[cur].y = Math.round(scrollY); save(); } };
+  addEventListener('scroll', () => { if (!recT) recT = setTimeout(record, 160); }, { passive: true });
+  addEventListener('pagehide', () => { if (location.href === seenHref) { if (S.e[cur]) { S.e[cur].y = Math.round(scrollY); S.e[cur].st = capture(); } save(); } });
+  document.addEventListener('click', e => { if (e.target.closest('a[href], [data-ls-back]')) ensureStamp(); }, true);
   LS.beforeRender = beforeRender; LS.navReplacing = () => { replacing = true; };
   addEventListener('hashchange', beforeRender, true);
 
@@ -134,14 +150,14 @@
     // animation ends, so #lsView never keeps a transform (that would re-anchor position:fixed children).
     if (!reduced() && view && !area0(view)) { view.classList.remove('ls-in-fwd', 'ls-in-back'); void view.offsetWidth; view.classList.add(dir === 'back' || dir === 'up' ? 'ls-in-back' : 'ls-in-fwd'); clearTimeout(view.__inT); view.__inT = setTimeout(() => view.classList.remove('ls-in-fwd', 'ls-in-back'), 400); }
     if (dir !== 'back') return;
-    const E = S.e[cur] || {}; let userScrolled = false; const onUser = () => { userScrolled = true; }; addEventListener('wheel', onUser, { once: true, passive: true }); addEventListener('touchmove', onUser, { once: true, passive: true });
+    const E = S.e[cur] || {}; let userScrolled = false; const onUser = () => { userScrolled = true; }; ['wheel', 'touchmove', 'keydown', 'mousedown'].forEach(t => addEventListener(t, onUser, { once: true, passive: true }));
     // the scroll itself was already set before the first paint (LS.scrollTarget below). Here: put the page's filters back,
     // return focus to the link used to leave, and — only if a lazily-built page was still too short to reach the saved
     // position — finish the restore once, when it has grown. Never a second jump once the position is right.
     const settle = () => { if (userScrolled || !E.y) return; if (Math.abs(scrollY - E.y) > 3) LS.scrollTo(E.y); };
     const final = () => { if (userScrolled) return; restore(E.st); settle(); if (E.link) { const a = view && view.querySelector(`a[href="${CSS.escape(E.link).replace(/\\\//g, '/')}"]`) || (view && [...view.querySelectorAll('a[href]')].find(x => x.getAttribute('href') === E.link)); if (a) a.focus({ preventScroll: true }); } };
     restoreT.push(setTimeout(final, 60));
-    if (E.y && Math.abs(scrollY - E.y) > 3) { const ro = new ResizeObserver(() => { if (userScrolled || Math.abs(scrollY - E.y) <= 3) { ro.disconnect(); return; } if (document.documentElement.scrollHeight - innerHeight >= E.y) { LS.scrollTo(E.y); ro.disconnect(); } }); ro.observe(document.body); restoreT.push(setTimeout(() => ro.disconnect(), 1500)); }
+    if (E.y && Math.abs(scrollY - E.y) > 3) { const ro = new ResizeObserver(() => { if (userScrolled || Math.abs(scrollY - E.y) <= 3) { ro.disconnect(); return; } if (document.documentElement.scrollHeight - innerHeight >= E.y) { LS.scrollTo(E.y); ro.disconnect(); } }); ro.observe(document.body); restoreT.push(setTimeout(() => ro.disconnect(), 4000)); }
   });
   const area0 = v => !!v.querySelector(':scope > .cz'); /* the universe has its own entrance */
   // read by the router right after it renders a page: where that page should be scrolled to before it is painted

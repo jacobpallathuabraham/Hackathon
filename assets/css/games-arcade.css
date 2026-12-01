@@ -1,0 +1,163 @@
+/* ERLY Learning Games — the game hall (v48). Loaded only by games.html, after games.css; every rule is scoped to
+   .games-page / the game hall, so nothing else on the site changes.
+
+   The hall is a dark stage in both themes — the "screen" the games live in — with a slow star drift and a horizon
+   floor. Text inside it uses its own light tokens (contrast ≥ 4.5:1 on the stage). Motion follows games-fx.js:
+   decelerating entrances, a short stagger, nothing that loops except the art of the card you are pointing at. */
+
+html:has(> body.games-page) { scrollbar-gutter: stable; } /* opening a game hides the scrollbar: no sideways jump */
+.games-page { --ar-ease: cubic-bezier(.16,1,.3,1); }
+
+/* ---------- page entrance ---------- */
+@keyframes gmRise { from { opacity: 0; translate: 0 22px; scale: .985; } to { opacity: 1; translate: 0 0; scale: 1; } }
+.games-page .gm-hero > div:first-child > * { animation: gmRise .7s var(--ar-ease) both; }
+.games-page .gm-hero > div:first-child > :nth-child(2) { animation-delay: 60ms; } .games-page .gm-hero > div:first-child > :nth-child(3) { animation-delay: 120ms; }
+.games-page .gm-hero > div:first-child > :nth-child(4) { animation-delay: 180ms; } .games-page .gm-hero > div:first-child > :nth-child(5) { animation-delay: 240ms; }
+.games-page .gm-orbit { animation: gmRise 1s var(--ar-ease) .1s both; }
+.games-page .gm-journey { animation: gmRise .7s var(--ar-ease) .2s both; }
+
+/* ---------- the hall ---------- */
+.gm-arena {
+  --ar-ink: #eef1ff; --ar-muted: #b3bbdd; --ar-line: rgba(255,255,255,.1); --ar-panel: rgba(255,255,255,.05);
+  position: relative; isolation: isolate; margin-top: 22px; padding: clamp(16px, 3vw, 32px); border-radius: 32px; overflow: hidden; color: var(--ar-ink);
+  background: radial-gradient(120% 70% at 50% -18%, #2a3478 0%, transparent 58%), radial-gradient(70% 50% at 100% 100%, rgba(236,72,153,.16), transparent 70%), linear-gradient(180deg, #0e1433, #070b1a 72%);
+  box-shadow: 0 40px 80px -42px rgba(8,12,36,.75), inset 0 1px 0 rgba(255,255,255,.07);
+  animation: gmRise .8s var(--ar-ease) .25s both;
+}
+.gm-arena__sky { position: absolute; inset: -40% 0 0; z-index: -1; pointer-events: none; opacity: .85;
+  background-image: radial-gradient(1.2px 1.2px at 20px 30px, rgba(255,255,255,.9), transparent 60%), radial-gradient(1px 1px at 140px 90px, rgba(200,210,255,.75), transparent 60%), radial-gradient(1.4px 1.4px at 90px 170px, rgba(255,255,255,.7), transparent 60%), radial-gradient(1px 1px at 200px 220px, rgba(255,220,240,.6), transparent 60%);
+  background-size: 240px 240px; animation: gmDrift 110s linear infinite; }
+@keyframes gmDrift { to { transform: translate3d(0, 240px, 0); } }
+.gm-arena::after { content: ""; position: absolute; left: -10%; right: -10%; bottom: -1px; height: 220px; z-index: -1; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(140,160,255,.16) 0 1px, transparent 1px 64px), repeating-linear-gradient(0deg, rgba(140,160,255,.12) 0 1px, transparent 1px 44px);
+  transform: perspective(420px) rotateX(62deg); transform-origin: 50% 100%; -webkit-mask-image: linear-gradient(transparent, #000 70%); mask-image: linear-gradient(transparent, #000 70%); opacity: .55; }
+.gm-arena__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 16px; margin-bottom: 14px; }
+.gm-arena__k { margin: 0 0 2px; font: 600 11px var(--f-mono); text-transform: uppercase; letter-spacing: .12em; color: #a5b4fc; }
+.gm-arena__head h2 { margin: 0; font: 500 clamp(28px, 4vw, 40px)/1.05 var(--f-display); color: #fff; letter-spacing: -.01em; }
+.gm-arena__count { margin: 0; color: var(--ar-muted); font-size: 14px; } .gm-arena__count b { color: #fff; font: 600 18px var(--f-mono); }
+
+/* settings, on the stage */
+.gm-arena .gm-set { margin: 0 0 14px; background: var(--ar-panel); border-color: var(--ar-line); box-shadow: none; }
+.gm-arena .gm-set b { color: var(--ar-muted); }
+.gm-arena .gm-seg { background: rgba(0,0,0,.28); }
+.gm-arena .gm-seg button { color: var(--ar-muted); }
+.gm-arena .gm-seg button:hover { color: #fff; }
+.gm-arena .gm-seg button[aria-checked="true"] { background: rgba(255,255,255,.14); color: #fff; box-shadow: inset 0 0 0 1px rgba(165,180,252,.55); }
+
+/* category rail */
+.gm-arena .gm-cats { flex-wrap: nowrap; gap: 10px; margin-bottom: 18px; }
+.gm-cats__rail { display: flex; gap: 8px; flex: 1 1 auto; min-width: 0; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; scroll-snap-type: x proximity; }
+.gm-arena .gm-cats [role="tab"] { flex: none; scroll-snap-align: start; display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 8px 12px 8px 14px; border-radius: 999px; border: 1px solid var(--ar-line); background: rgba(255,255,255,.04); color: var(--ar-muted); font: 550 13.5px var(--f-body, inherit); transition: background .25s, border-color .25s, color .25s, transform .25s var(--ar-ease); }
+.gm-arena .gm-cats [role="tab"] i { font-style: normal; font-size: 15px; }
+.gm-arena .gm-cats [role="tab"] small { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,.08); font: 600 11px var(--f-mono); color: inherit; text-align: center; }
+.gm-arena .gm-cats [role="tab"]:hover { color: #fff; border-color: color-mix(in srgb, var(--c) 60%, transparent); transform: translateY(-2px); }
+.gm-arena .gm-cats [aria-selected="true"] { color: #fff; background: color-mix(in srgb, var(--c) 30%, rgba(255,255,255,.04)); border-color: color-mix(in srgb, var(--c) 80%, #fff 10%); box-shadow: 0 10px 24px -14px var(--c); }
+.gm-arena .gm-cats [aria-selected="true"] small { background: rgba(255,255,255,.2); }
+.gm-arena .gm-cats [role="tab"]:focus-visible, .gm-arena .gm-progbtn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.gm-arena .gm-progbtn { flex: none; background: rgba(255,255,255,.08); border-color: var(--ar-line); color: #fff; min-height: 42px; }
+.gm-arena .gm-progbtn:hover { background: rgba(255,255,255,.14); }
+
+/* ---------- the cards ---------- */
+.gm-arena .gm-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 264px), 1fr)); gap: 18px; }
+.games-page .gm-arena .gm-card {
+  --rx: 0deg; --ry: 0deg; --lift: 0px; position: relative; display: flex; flex-direction: column; gap: 0; padding: 0; border-radius: 24px; overflow: hidden; isolation: isolate; color: var(--ar-ink);
+  background: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.03)); border: 1px solid var(--ar-line);
+  box-shadow: 0 18px 40px -30px rgba(0,0,0,.8);
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift));
+  transition: transform .45s var(--ar-ease), border-color .3s, box-shadow .45s var(--ar-ease), opacity .2s; animation: none;
+}
+.games-page .gm-arena .gm-card::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .9; background: radial-gradient(120% 60% at 50% -12%, color-mix(in srgb, var(--c) 32%, transparent), transparent 62%); }
+.games-page .gm-arena .gm-card::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .35s; background: radial-gradient(260px circle at var(--gx, 50%) var(--gy, 0%), rgba(255,255,255,.12), transparent 60%); }
+.games-page .gm-arena .gm-card:hover, .games-page .gm-arena .gm-card:focus-within { --lift: -6px; border-color: color-mix(in srgb, var(--c) 65%, transparent); box-shadow: 0 34px 64px -34px color-mix(in srgb, var(--c) 70%, #000), 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent); }
+.games-page .gm-arena .gm-card:hover::after { opacity: 1; }
+/* reveal: individual translate/scale properties, so the entrance never fights the hover transform */
+.gm-reveal .gm-card:not(.is-in) { opacity: 0; }
+.gm-reveal .gm-card.is-in:not(.is-quiet) { animation: gmRise .56s var(--ar-ease) var(--stag, 0ms) both; }
+.gm-card.is-launching, .gm-card.is-landing { opacity: 0 !important; transition: none; }
+
+/* the card's screen */
+.games-page .gm-arena .gm-art { position: relative; height: 136px; margin: 10px 10px 0; border-radius: 17px; overflow: hidden; display: grid; place-items: center;
+  background: radial-gradient(90% 120% at 50% 0%, color-mix(in srgb, var(--c) 42%, transparent), transparent 72%), linear-gradient(180deg, rgba(255,255,255,.06), rgba(0,0,0,.3)); border: 1px solid rgba(255,255,255,.07); }
+.games-page .gm-arena .gm-art::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: linear-gradient(transparent, color-mix(in srgb, var(--c) 18%, transparent)); border-top: 1px solid color-mix(in srgb, var(--c) 28%, transparent); pointer-events: none; }
+.games-page .gm-arena .gm-art svg { position: relative; z-index: 1; width: 168px; height: 112px; filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--c) 45%, transparent)); transition: transform .5s var(--ar-ease); }
+.games-page .gm-arena .gm-card:hover .gm-art svg, .games-page .gm-arena .gm-card:focus-within .gm-art svg { transform: translateY(-3px) scale(1.04); }
+.games-page .gm-arena .gm-art .ga-mono { fill: #fff; }
+.games-page .gm-arena .gm-art .ga-spin path { stroke: #0b1020; }
+@media (hover: hover) { .games-page .gm-card:focus-within .gm-art * { animation-play-state: running !important; } }
+
+.gm-card__body { display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 14px 18px 16px; }
+.games-page .gm-arena .gm-cat { align-self: flex-start; display: inline-flex; gap: 6px; align-items: center; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--c) 20%, transparent); color: color-mix(in srgb, var(--c) 45%, #fff); }
+.games-page .gm-arena .gm-card h3 { margin: 2px 0 0; color: #fff; font: 500 23px/1.12 var(--f-display); }
+.games-page .gm-arena .gm-card p { flex: 0 1 auto; margin: 0; color: var(--ar-muted); font-size: 14px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.games-page .gm-arena .gm-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; color: var(--ar-muted); font-size: 12px; }
+.games-page .gm-arena .gm-meta > span + span::before { content: "·"; margin-inline-end: 12px; opacity: .6; }
+.gm-meta__played { color: color-mix(in srgb, var(--c) 40%, #fff); font-weight: 600; } .gm-meta__new { color: #c7d2fe; }
+.games-page .gm-arena .gm-foot { margin-top: auto; padding-top: 10px; }
+/* Play: a white pill (readable on every game colour) with the game's colour in its arrow; it covers the whole card, so
+   the card itself is the button — one focus stop per game, announced as "Play <game>" */
+.games-page .gm-arena .gm-play { position: static; display: inline-flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 7px 6px 18px; border-radius: 999px; background: #fff; color: #0b1020; font: 650 14px var(--f-body, inherit); box-shadow: 0 10px 26px -14px var(--c); }
+.games-page .gm-arena .gm-play span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--c); color: #fff; font-size: 15px; transition: transform .3s var(--ar-ease); }
+.games-page .gm-arena .gm-play::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: 24px; }
+.games-page .gm-arena .gm-card:hover .gm-play span { transform: translateX(3px); }
+.games-page .gm-arena .gm-play:hover { transform: none; }
+.games-page .gm-arena .gm-play:focus-visible { outline: none; }
+.games-page .gm-arena .gm-play:focus-visible::after { outline: 3px solid #fff; outline-offset: -3px; }
+.games-page .gm-arena .gm-spark polyline { stroke: color-mix(in srgb, var(--c) 55%, #fff); }
+
+/* ---------- the portal ---------- */
+.gm-ghost { position: fixed; z-index: 950; transform-origin: 0 0; border-radius: 28px; pointer-events: none; overflow: hidden; display: grid; place-items: start center; will-change: transform, opacity;
+  background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--c) 55%, #1b2150), #0c1230 72%); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); box-shadow: 0 50px 120px -40px color-mix(in srgb, var(--c) 55%, #000); }
+.gm-ghost__art { width: min(62%, 340px); margin-top: 6%; } .gm-ghost__art svg { width: 100%; height: auto; fill: var(--c); } .gm-ghost__art text { font: 700 11px var(--f-mono); fill: #fff; text-anchor: middle; } .gm-ghost__art .ga-b { fill: color-mix(in srgb, var(--c) 55%, #fff); }
+.games-page .gm-player { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; opacity: 1; transition: none; }
+.gm-scrim { position: absolute; inset: 0; background: radial-gradient(circle at var(--ox, 50%) var(--oy, 50%), color-mix(in srgb, var(--c, #6366f1) 32%, transparent), transparent 58%), rgba(4,7,20,.8); }
+.games-page .gm-p__box { z-index: 1; transform: none; box-shadow: 0 50px 120px -40px color-mix(in srgb, var(--c, #6366f1) 50%, #000), 0 0 0 1px color-mix(in srgb, var(--c, #6366f1) 30%, transparent); }
+.games-page .gm-player.is-leaving { pointer-events: none; }
+.gm-p__h { gap: 10px; }
+.gm-p__title { flex: 1; min-width: 0; }
+.gm-p__back { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 14px 6px 11px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c, var(--accent)) 40%, var(--line)); background: color-mix(in srgb, var(--c, var(--accent)) 10%, var(--surface)); color: inherit; font: 650 13.5px var(--f-body, inherit); cursor: pointer; transition: background .2s, transform .2s var(--ar-ease); }
+.gm-p__back:hover { background: color-mix(in srgb, var(--c, var(--accent)) 18%, var(--surface)); transform: translateX(-2px); }
+.gm-p__back:focus-visible, .gm-p__tools button:focus-visible { outline: 3px solid var(--c, var(--accent)); outline-offset: 2px; }
+
+/* honest loading for the 3D game: shown only while three.js is still arriving */
+.gp-3d { position: relative; }
+.gp-load { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 10px; border-radius: inherit; background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--ink-2, inherit); font-weight: 600; }
+.gp-load i { width: 34px; height: 34px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--c, var(--accent)) 25%, transparent); border-top-color: var(--c, var(--accent)); animation: gmTurn .9s linear infinite; }
+@keyframes gmTurn { to { transform: rotate(360deg); } }
+
+/* ---------- phones: compact horizontal cards ---------- */
+@media (max-width: 560px) {
+  .gm-arena { border-radius: 24px; margin-left: -4px; margin-right: -4px; }
+  .gm-arena .gm-cats { flex-wrap: wrap; } .gm-cats__rail { flex-basis: 100%; margin: 0 -4px; padding-inline: 4px; }
+  .gm-arena .gm-progbtn { margin-inline-start: 0; }
+  .games-page .gm-arena .gm-card { display: grid; grid-template-columns: 104px minmax(0, 1fr); }
+  .games-page .gm-arena .gm-art { height: auto; min-height: 104px; margin: 10px 0 10px 10px; }
+  .games-page .gm-arena .gm-art svg { width: 96px; height: 64px; }
+  .gm-card__body { padding: 12px 14px 12px; gap: 4px; }
+  .games-page .gm-arena .gm-card h3 { font-size: 20px; }
+  .games-page .gm-arena .gm-card p { font-size: 13px; }
+  .gm-p__h { flex-wrap: wrap; } .gm-p__tools { width: 100%; justify-content: flex-start; }
+}
+
+/* ---------- reduced motion: everything simply appears ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .games-page .gm-hero > div:first-child > *, .games-page .gm-orbit, .games-page .gm-journey, .gm-arena, .gm-reveal .gm-card.is-in, .gm-arena__sky { animation: none !important; }
+  .gm-reveal .gm-card:not(.is-in) { opacity: 1; }
+  .games-page .gm-arena .gm-card { transition: border-color .2s, box-shadow .2s; transform: none; }
+  .gp-load i { animation: none; }
+}
+html.a11y-still .games-page .gm-hero > div:first-child > *, html.a11y-still .gm-arena, html.a11y-still .gm-reveal .gm-card.is-in, html.a11y-still .gm-arena__sky, html.a11y-still .games-page .gm-orbit, html.a11y-still .games-page .gm-journey { animation: none !important; }
+html.a11y-still .gm-reveal .gm-card:not(.is-in) { opacity: 1; }
+html.a11y-still .games-page .gm-arena .gm-card { transform: none; }
+
+/* ---------- the game window shares the hall's identity ----------
+   The window uses a cool version of the site's own dark-theme palette (the games' styles already support it), so going
+   from the hall into a game never flashes to a bright page. Body text on --surface: #eef1ff ≈ 14:1, muted #a8b0d6 ≈ 7:1. */
+.games-page .gm-p__box { --bg: #0c1027; --bg-2: #10153a; --surface: #131939; --surface-2: #1b2249; --ink: #eef1ff; --ink-2: #ccd2f0; --muted: #a8b0d6; --line: #2b3366; --line-2: #3a4380; --accent-soft: #2a2f5c;
+  background: radial-gradient(120% 50% at 50% -8%, color-mix(in srgb, var(--c, #6366f1) 22%, transparent), transparent 60%), var(--surface); color: var(--ink); border-color: color-mix(in srgb, var(--c, #6366f1) 40%, #2b3366); }
+.games-page .gm-p__h { background: color-mix(in srgb, #131939 90%, transparent); }
+@media (max-width: 560px) { .gm-p__tools button { min-height: 36px; padding: 5px 11px; font-size: 12.5px; } .gm-p__round { width: 100%; } }
+/* the page's floating background shapes and the hero orbit also stand still with reduced motion (they did not before) */
+@media (prefers-reduced-motion: reduce) { .games-page .q-bg *, .games-page .gm-orbit__ring, .games-page .gm-orbit__ring span, .games-page .gm-orbit__core { animation: none !important; } }
+html.a11y-still .games-page .q-bg *, html.a11y-still .games-page .gm-orbit__ring, html.a11y-still .games-page .gm-orbit__ring span { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .games-page .gm-intro, .games-page .gm-p__stage.is-in, .games-page .gm-p__fb.is-ok, .games-page .gm-burst i { animation: none !important; } }
+html.a11y-still .games-page .gm-intro, html.a11y-still .games-page .gm-p__stage.is-in, html.a11y-still .games-page .gm-p__fb.is-ok { animation: none !important; }

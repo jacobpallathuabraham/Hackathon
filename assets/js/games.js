@@ -238,15 +238,18 @@
   /* 7 · Rotate 3D (spatial) — genuine 3D with three.js, 2D fallback */
   const SHAPES = [[[0, 0, 0], [1, 0, 0], [2, 0, 0], [2, 1, 0], [2, 1, 1]], [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 1, 1], [1, 2, 1]], [[0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 1, 1], [2, 2, 1]], [[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 1, 0], [0, 1, 1]], [[0, 0, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [1, 2, 1], [2, 2, 1]]];
   let three = null;
+  let threeReady = false;
   const loadThree = () => three || (three = import('three').catch(() => null));
   GAMES.push({
-    id: 'rotate', cat: 'spatial', mins: 4, title: ['Rotate 3D', 'تدوير ثلاثي الأبعاد'], blurb: ['Two 3D block shapes: the same shape turned, or its mirror image?', 'شكلان ثلاثيا الأبعاد: نفس الشكل مُداراً أم صورته في المرآة؟'],
+    id: 'rotate', cat: 'spatial', mins: 4, prepare: () => loadThree(), title: ['Rotate 3D', 'تدوير ثلاثي الأبعاد'], blurb: ['Two 3D block shapes: the same shape turned, or its mirror image?', 'شكلان ثلاثيا الأبعاد: نفس الشكل مُداراً أم صورته في المرآة؟'],
     tips: [['Find one distinctive feature (the “hook”, the long arm) and track it in both shapes.', 'اختر ميزة مميزة وتتبّعها في الشكلين.'], ['Turn it in your head one axis at a time rather than all at once.', 'أدره في ذهنك حول محور واحد في كل مرة.'], ['On Gentle, use the slider to turn the right shape — checking is a strategy, not cheating.', 'في المستوى الهادئ استخدم المنزلق لتدوير الشكل.']],
     rounds(lv, n) { return Array.from({ length: n }, () => ({ shape: SHAPES[Math.floor(Math.random() * SHAPES.length)], mirror: Math.random() < 0.5, ax: lv === 1 ? [0, 1, 0] : lv === 2 ? [Math.random() < .5 ? 1 : 0, 1, 0] : [Math.random(), 1, Math.random()], ang: (lv === 1 ? 60 + Math.random() * 60 : 70 + Math.random() * 140) * Math.PI / 180 })); },
     async play(stage, r, ctx) {
       stage.innerHTML = head(T('Same shape, or a mirror image?', 'نفس الشكل أم صورة مرآة؟'), ctx.level === 1 ? T('Use the slider to turn the right-hand shape.', 'استخدم المنزلق لتدوير الشكل الأيمن.') : '') + `<div class="gp-3d"><canvas class="gp-3d__c" width="720" height="360" aria-label="${T('Two 3D block shapes', 'شكلان ثلاثيا الأبعاد')}" role="img"></canvas></div>${ctx.level === 1 ? `<label class="gp-turn">${T('Turn', 'أدر')} <input type="range" min="0" max="360" value="0" data-turn></label>` : ''}<div class="gp-row gp-row--c"><button type="button" class="gp-btn" data-ans="same">${T('Same shape', 'نفس الشكل')}</button><button type="button" class="gp-btn" data-ans="mirror">${T('Mirror image', 'صورة مرآة')}</button></div>`;
       const cv = stage.querySelector('canvas');
-      const TH = await loadThree();
+      // the first round may still be fetching three.js: say so (no fake progress — the import reports none)
+      let ld = null; if (!threeReady) { ld = document.createElement('div'); ld.className = 'gp-load'; ld.setAttribute('role', 'status'); ld.innerHTML = `<i aria-hidden="true"></i><span>${T('Preparing the 3D shapes…', 'نجهّز الأشكال الثلاثية الأبعاد…')}</span>`; (cv.parentElement || stage).appendChild(ld); }
+      const TH = await loadThree(); threeReady = true; if (ld) ld.remove();
       let api = null;
       try { api = TH ? render3d(TH, cv, r, ctx) : null; } catch (e) { api = null; }
       if (!api) api = render2d(cv, r);
@@ -508,49 +511,79 @@
       <div class="gm-badges"><b>${T('Achievements', 'الإنجازات')} <small>${got}/${B.length} · ${T('for taking part, not for scores', 'للمشاركة لا للنتائج')}</small></b><ul>${B.map(([id, ic, t, d, on]) => `<li class="${on ? 'is-on' : ''}" data-badge="${id}" title="${esc(L(d))}"><i aria-hidden="true">${ic}</i><span>${L(t)}<small>${L(d)}</small></span></li>`).join('')}</ul></div>
     </section>`;
   }
-  function render() {
-    const S = db.settings;
+  /* v48: the selection is a game hall — a dark stage (in both themes: it is the "screen" the games live in) holding the
+     settings, the category rail and the cards. render(o): o.quiet re-renders in place without replaying the entrance (after
+     a game, to refresh "Played n×"); o.swap is a category change (the new cards rise in). */
+  function render(o) {
+    o = o || {};
+    const S = db.settings, FX = window.GMFX;
     const list = GAMES.filter(g => S.cat === 'all' || g.cat === S.cat);
+    const catName = S.cat === 'all' ? T('All games', 'كل الألعاب') : L(CATS[S.cat]);
     app.innerHTML = journey() + `
-      <section class="gm-set" aria-label="${T('Game settings', 'إعدادات الألعاب')}">
-        <div><b>${T('Difficulty', 'الصعوبة')}</b>${seg('level', [['gentle', 'Gentle', 'هادئ'], ['standard', 'Standard', 'عادي'], ['stretch', 'Stretch', 'تحدٍّ']])}</div>
-        <div><b>${T('Length', 'المدة')}</b>${seg('length', [['short', '5 rounds', '٥ جولات'], ['medium', '8 rounds', '٨ جولات'], ['long', '12 rounds', '١٢ جولة']])}</div>
-        <div><b>${T('Graphics', 'الرسوميات')}</b>${seg('quality', [['high', 'High quality', 'جودة عالية'], ['low', 'Low-performance', 'أداء منخفض']])}</div>
-        <div><b>${T('Sound', 'الصوت')}</b>${seg('sound', [[false, 'Off', 'إيقاف'], [true, 'On', 'تشغيل']])}</div>
-      </section>
-      <div class="gm-cats"><div role="tablist" aria-label="${T('Categories', 'الفئات')}" style="display:contents">${[['all', 'All', 'الكل']].concat(Object.keys(CATS).map(k => [k, CATS[k][0], CATS[k][1]])).map(([k, en, ar]) => `<button type="button" role="tab" aria-selected="${S.cat === k}" data-set="cat:${k}" style="--c:${CATS[k] ? CATS[k][2] : 'var(--accent)'}">${T(en, ar)}</button>`).join('')}</div><button type="button" class="gm-progbtn" data-prog>${T('My progress', 'تقدّمي')}</button></div>
-      <div class="gm-grid">${list.map((g, i) => { const st = stats(g.id); return `<article class="gm-card" style="--c:${CATS[g.cat][2]};--i:${i}" data-g="${g.id}">
-        <div class="gm-art" aria-hidden="true">${ART[g.id]}</div>
-        <span class="gm-cat"><i aria-hidden="true">${CATS[g.cat][3]}</i> ${L(CATS[g.cat])}</span>
-        <span class="gm-meta">~${g.mins} min · ${T('Difficulty', 'الصعوبة')}: ${L(LVNAME[db.settings.level] || LVNAME.standard)}</span>
-        <h3>${L(g.title)}</h3><p>${L(g.blurb)}</p>
-        <div class="gm-foot"><button type="button" class="gm-play" data-play="${g.id}">${T('Play', 'العب')} <span aria-hidden="true">→</span></button>${st.n ? `<small>${T('Played', 'لُعبت')} ${st.n}×</small>${spark(st.acc)}` : ''}</div>
-      </article>`; }).join('')}</div>`;
+      <section class="gm-arena" aria-labelledby="gmArenaT">
+        <div class="gm-arena__sky" aria-hidden="true"></div>
+        <header class="gm-arena__head"><div><p class="gm-arena__k">${T('The game hall', 'قاعة الألعاب')}</p><h2 id="gmArenaT">${T('Choose a game', 'اختر لعبة')}</h2></div><p class="gm-arena__count" aria-live="polite"><b>${list.length}</b> ${list.length === 1 ? T('game', 'لعبة') : T('games', 'ألعاب')} · ${esc(catName)}</p></header>
+        <section class="gm-set" aria-label="${T('Game settings', 'إعدادات الألعاب')}">
+          <div><b>${T('Difficulty', 'الصعوبة')}</b>${seg('level', [['gentle', 'Gentle', 'هادئ'], ['standard', 'Standard', 'عادي'], ['stretch', 'Stretch', 'تحدٍّ']])}</div>
+          <div><b>${T('Length', 'المدة')}</b>${seg('length', [['short', '5 rounds', '٥ جولات'], ['medium', '8 rounds', '٨ جولات'], ['long', '12 rounds', '١٢ جولة']])}</div>
+          <div><b>${T('Graphics', 'الرسوميات')}</b>${seg('quality', [['high', 'High quality', 'جودة عالية'], ['low', 'Low-performance', 'أداء منخفض']])}</div>
+          <div><b>${T('Sound', 'الصوت')}</b>${seg('sound', [[false, 'Off', 'إيقاف'], [true, 'On', 'تشغيل']])}</div>
+        </section>
+        <div class="gm-cats"><div role="tablist" aria-label="${T('Categories', 'الفئات')}" class="gm-cats__rail">${[['all', 'All', 'الكل']].concat(Object.keys(CATS).map(k => [k, CATS[k][0], CATS[k][1]])).map(([k, en, ar]) => { const n = k === 'all' ? GAMES.length : GAMES.filter(g => g.cat === k).length; return `<button type="button" role="tab" aria-selected="${S.cat === k}" data-set="cat:${k}" style="--c:${CATS[k] ? CATS[k][2] : '#8b9cff'}">${CATS[k] ? `<i aria-hidden="true">${CATS[k][3]}</i>` : ''}${T(en, ar)}<small aria-label="${n} ${T('games', 'ألعاب')}">${n}</small></button>`; }).join('')}</div><button type="button" class="gm-progbtn" data-prog>${T('My progress', 'تقدّمي')}</button></div>
+        <div class="gm-grid">${list.map((g, i) => { const st = stats(g.id); return `<article class="gm-card" style="--c:${CATS[g.cat][2]};--i:${i}" data-g="${g.id}">
+          <div class="gm-art" aria-hidden="true">${ART[g.id]}</div>
+          <div class="gm-card__body">
+            <span class="gm-cat"><i aria-hidden="true">${CATS[g.cat][3]}</i> ${L(CATS[g.cat])}</span>
+            <h3>${L(g.title)}</h3><p>${L(g.blurb)}</p>
+            <span class="gm-meta"><span>~${g.mins} min</span><span>${T('Difficulty', 'الصعوبة')}: ${L(LVNAME[db.settings.level] || LVNAME.standard)}</span>${st.n ? `<span class="gm-meta__played">${T('Played', 'لُعبت')} ${st.n}×</span>` : `<span class="gm-meta__new">${T('New to you', 'جديدة عليك')}</span>`}</span>
+            <div class="gm-foot"><button type="button" class="gm-play" data-play="${g.id}" aria-label="${esc(T('Play', 'العب') + ' ' + L(g.title))}">${T('Play', 'العب')} <span aria-hidden="true">→</span></button>${spark(st.acc)}</div>
+          </div>
+        </article>`; }).join('')}</div>
+      </section>`;
+    const grid = app.querySelector('.gm-grid');
+    if (FX) { if (o.quiet) FX.settle(grid); else FX.reveal(grid); }
   }
+  let swapping = false;
   app.addEventListener('click', e => {
     const s = e.target.closest('[data-set]');
-    if (s) { const [k, v] = s.dataset.set.split(':'); set(k, v === 'true' ? true : v === 'false' ? false : v); render(); if (k === 'sound' && v === 'true') tone(660, 120); return; }
-    const p = e.target.closest('[data-play]'); if (p) return play(GAMES.find(g => g.id === p.dataset.play));
+    if (s) {
+      const [k, v] = s.dataset.set.split(':'); const val = v === 'true' ? true : v === 'false' ? false : v;
+      if (k === 'cat') { if (swapping || db.settings.cat === val) return; swapping = true; set(k, val); const go = () => { render({ swap: true }); swapping = false; const t = app.querySelector(`[data-set="cat:${val}"]`); if (t) t.focus({ preventScroll: true }); }; (window.GMFX ? GMFX.swapOut(app.querySelector('.gm-grid')) : Promise.resolve()).then(go); return; }
+      set(k, val); render({ quiet: true }); const t = app.querySelector(`[data-set="${s.dataset.set}"]`); if (t) t.focus({ preventScroll: true }); if (k === 'sound' && v === 'true') tone(660, 120); return;
+    }
+    const p = e.target.closest('[data-play]'); if (p) return play(GAMES.find(g => g.id === p.dataset.play), { from: p.closest('.gm-card'), history: 'push' });
     if (e.target.closest('[data-prog]')) return progress();
   });
+  if (window.GMFX) GMFX.tilt(app);
 
   /* ---------------- player ---------------- */
   let live = null; // the round on screen (read by the end-to-end tests)
-  function play(game) {
-    live = null;
+  /* v48: an open game is a real place in the browser's history (games.html?play=id), so the browser's Back button and the
+     game's own Back both return to the list exactly as it was left — same scroll position, same category, the same card
+     in focus. A game opened from a link (?play=… typed or from the Growth Plan) has no list entry beneath it: its Back
+     shows the list by replacing the address, so Back never loops. */
+  let current = null;
+  const gameURL = id => location.pathname + (id ? '?play=' + encodeURIComponent(id) : '') + location.hash;
+  const cardOf = id => app.querySelector(`.gm-card[data-g="${CSS.escape(id)}"]`);
+  function play(game, o) {
+    o = o || {}; live = null;
+    if (current) current.close({ instant: true });
+    if (o.history === 'push') { try { history.pushState(Object.assign({}, history.state || {}, { gm: game.id }), '', gameURL(game.id)); } catch (e) { /* file:// */ } }
+    const viaPush = o.history === 'push' || !!o.viaPush;
     const n = ROUNDS[db.settings.length] || 8, level = LV[db.settings.level] || 2;
     const rounds = game.rounds(level, n);
     const dlg = document.createElement('div');
     dlg.className = 'gm-player'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', L(game.title)); dlg.style.setProperty('--c', CATS[game.cat][2]);
-    dlg.innerHTML = `<div class="gm-p__box">
-      <header class="gm-p__h"><div><span>${L(CATS[game.cat])}</span><b>${L(game.title)}</b></div><div class="gm-p__tools"><span class="gm-p__round" aria-live="polite"></span><button type="button" data-c="pause">${T('Pause', 'إيقاف مؤقت')}</button><button type="button" data-c="skip">${T('Skip', 'تخطَّ')}</button><button type="button" data-c="again">${T('Restart', 'إعادة')}</button><button type="button" data-c="stop">${T('Stop', 'إنهاء')}</button></div></header>
+    dlg.innerHTML = `<div class="gm-scrim" aria-hidden="true"></div><div class="gm-p__box">
+      <header class="gm-p__h"><button type="button" class="gm-p__back" data-c="back" aria-label="${esc(T('Back to the games', 'العودة إلى الألعاب'))}"><span aria-hidden="true">←</span> ${T('Games', 'الألعاب')}</button><div class="gm-p__title"><span>${L(CATS[game.cat])}</span><b>${L(game.title)}</b></div><div class="gm-p__tools"><span class="gm-p__round" aria-live="polite"></span><button type="button" data-c="pause">${T('Pause', 'إيقاف مؤقت')}</button><button type="button" data-c="skip">${T('Skip', 'تخطَّ')}</button><button type="button" data-c="again">${T('Restart', 'إعادة')}</button><button type="button" data-c="stop">${T('Stop', 'إنهاء')}</button></div></header>
       <div class="gm-p__bar"><i></i></div>
       <div class="gm-p__stage"></div>
       <div class="gm-p__fb" aria-live="assertive"></div>
       <div class="gm-p__pause" hidden><b>${T('Paused', 'متوقف مؤقتاً')}</b><p>${T('Take as long as you need. Nothing is timed while paused.', 'خذ وقتك. لا شيء يُحسب أثناء التوقف.')}</p><button type="button" class="gp-btn" data-c="resume">${T('Resume', 'استئناف')}</button></div>
     </div>`;
-    document.body.appendChild(dlg); document.documentElement.classList.add('gm-open');
-    requestAnimationFrame(() => dlg.classList.add('is-in'));
+    document.body.appendChild(dlg); document.documentElement.classList.add('gm-open'); dlg.classList.add('is-in');
+    const box = dlg.querySelector('.gm-p__box'), color = CATS[game.cat][2];
+    if (!o.instant && window.GMFX) GMFX.enter(dlg, box, o.from || null, color);
     const stage = dlg.querySelector('.gm-p__stage'), fb = dlg.querySelector('.gm-p__fb');
     let paused = false, dead = false, skipR = null, cleanups = [], idx = 0;
     const results = [], t0 = Date.now();
@@ -569,14 +602,29 @@
       if (k === 'resume') setPause(false);
       if (k === 'skip' && skipR && !skipR.used) { skipR.used = true; skipR.res({ skipped: true }); }
       if (k === 'stop') finish(true);
-      if (k === 'again') { close(); play(game); }
-      if (k === 'close') close();
-      if (k === 'other') { const pool = GAMES.filter(g => g.id !== game.id), tried = new Set(db.sessions.map(x => x.g)), fresh = pool.filter(g => !tried.has(g.id)); close(); play((fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length ? fresh : pool).length)]); }
+      if (k === 'again') { close({ instant: true }); play(game, { history: 'none', viaPush, instant: true }); }
+      if (k === 'close' || k === 'back') goBack();
+      if (k === 'other') { const pool = GAMES.filter(g => g.id !== game.id), tried = new Set(db.sessions.map(x => x.g)), fresh = pool.filter(g => !tried.has(g.id)), next = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length ? fresh : pool).length)]; close({ instant: true }); if (viaPush) { try { history.replaceState(Object.assign({}, history.state || {}, { gm: next.id }), '', gameURL(next.id)); } catch (e) { /* none */ } } play(next, { history: 'none', viaPush, instant: true }); }
       if (k === 'helped') { c.classList.toggle('is-on'); const last = db.sessions[db.sessions.length - 1]; if (last) { last.helped = [...dlg.querySelectorAll('[data-c="helped"].is-on')].map(b => b.dataset.h); save(); } }
     });
-    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); if (dlg.querySelector('.gm-p__end')) close(); else setPause(!paused); } };
+    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); if (dlg.querySelector('.gm-p__end')) goBack(); else setPause(!paused); } };
+    // Back: the history entry this game added is undone (the popstate handler closes the game); a game opened from a link
+    // replaces its own address with the list's instead
+    function goBack() { if (closed) return; if (viaPush && history.state && history.state.gm === game.id) history.back(); else { try { history.replaceState(Object.assign({}, history.state || {}, { gm: null }), '', gameURL(null)); } catch (e) { /* none */ } close(); } }
     addEventListener('keydown', onKey);
-    function close() { dead = true; if (skipR && !skipR.used) { skipR.used = true; skipR.res({ skipped: true }); } cleanups.forEach(f => { try { f(); } catch (e) { /* already gone */ } }); removeEventListener('keydown', onKey); if (window.speechSynthesis) speechSynthesis.cancel(); dlg.classList.remove('is-in'); document.documentElement.classList.remove('gm-open'); setTimeout(() => dlg.remove(), still() ? 0 : 260); render(); const b = app.querySelector(`[data-play="${game.id}"]`); if (b) b.focus(); }
+    // closing: the list is refreshed in place (same scroll position — nothing above it changes height), then the window
+    // shrinks back into the same card and keyboard focus returns to that card's Play button
+    function close(co) {
+      co = co || {}; if (closed) return; closed = true; dead = true; if (current && current.dlg === dlg) current = null;
+      if (skipR && !skipR.used) { skipR.used = true; skipR.res({ skipped: true }); } cleanups.forEach(f => { try { f(); } catch (e) { /* already gone */ } }); removeEventListener('keydown', onKey); if (window.speechSynthesis) speechSynthesis.cancel();
+      const y = scrollY; render({ quiet: true }); if (Math.abs(scrollY - y) > 1) scrollTo({ top: y, behavior: 'instant' });
+      const card = cardOf(game.id), b = card && card.querySelector('[data-play]');
+      const finish = () => { dlg.remove(); if (!document.querySelector('.gm-player')) document.documentElement.classList.remove('gm-open'); };
+      if (co.instant || !window.GMFX) finish(); else { dlg.classList.add('is-leaving'); GMFX.leave(dlg, box, card, color).then(finish); }
+      if (b && !co.instant) b.focus({ preventScroll: true });
+    }
+    let closed = false;
+    current = { id: game.id, dlg, close, goBack };
     async function loop() {
       await intro(); if (dead) return; cleanups = [];
       while (idx < rounds.length && !dead) {
@@ -603,6 +651,7 @@
           <p class="gm-intro__meta">~${game.mins} min · ${rounds.length} ${T('rounds', 'جولات')} · ${L(LVNAME[db.settings.level] || LVNAME.standard)} · ${T('pause, skip or stop any time', 'أوقف أو تخطَّ أو أنهِ متى شئت')}</p>
           <div class="gp-row gp-row--c"><button type="button" class="gp-btn" data-start>${T('Start', 'ابدأ')} <span aria-hidden="true">→</span></button></div></div>`;
         const b = stage.querySelector('[data-start]'); b.onclick = () => res(); setTimeout(() => b.focus(), 60);
+        if (game.prepare) try { game.prepare(); } catch (e) { /* the round loads it again */ }
         ctx.cleanup(() => res());
       });
     }
@@ -643,23 +692,41 @@
     const dlg = document.createElement('div');
     dlg.className = 'gm-player gm-prog'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', T('My progress', 'تقدّمي'));
     const total = db.sessions.length, mins = db.sessions.reduce((s, x) => s + (x.mins || 1), 0);
-    dlg.innerHTML = `<div class="gm-p__box"><header class="gm-p__h"><div><span>${T('Stored only on this device', 'محفوظ على هذا الجهاز فقط')}</span><b>${T('My progress', 'تقدّمي')}</b></div><div class="gm-p__tools"><button type="button" data-c="close">${T('Close', 'إغلاق')}</button></div></header>
+    dlg.innerHTML = `<div class="gm-scrim" aria-hidden="true"></div><div class="gm-p__box"><header class="gm-p__h"><div><span>${T('Stored only on this device', 'محفوظ على هذا الجهاز فقط')}</span><b>${T('My progress', 'تقدّمي')}</b></div><div class="gm-p__tools"><button type="button" data-c="close">${T('Close', 'إغلاق')}</button></div></header>
       <div class="gm-prog__top"><div><b>${total}</b><span>${T('sessions', 'جلسات')}</span></div><div><b>${mins}</b><span>${T('minutes of practice', 'دقائق تدريب')}</span></div><div><b>${new Set(db.sessions.map(s => s.g)).size}/${GAMES.length}</b><span>${T('games tried', 'ألعاب جُرّبت')}</span></div></div>
       <ul class="gm-prog__list">${GAMES.map(g => { const st = stats(g.id); return `<li style="--c:${CATS[g.cat][2]}"><b>${L(g.title)}</b><span>${st.n ? `${st.n}× · ${T('last', 'آخر مرة')}: ${st.last.ok}/${st.last.n}` : T('not played yet', 'لم تُلعب بعد')}</span>${spark(st.acc)}</li>`; }).join('')}</ul>
       <p class="gm-end__note">${T('These numbers describe practice sessions only. They are not scores of ability, and ERLY never turns them into labels or predictions.', 'هذه الأرقام تصف جلسات التدريب فقط، وليست درجات قدرة، ولا يحوّلها ERLY إلى تصنيفات أو تنبؤات.')}</p>
       <div class="gp-row gp-row--c"><button type="button" class="gp-btn gp-btn--ghost" data-c="clear">${T('Clear my game data', 'امسح بيانات ألعابي')}</button></div></div>`;
-    document.body.appendChild(dlg); requestAnimationFrame(() => dlg.classList.add('is-in'));
-    const close = () => { dlg.remove(); removeEventListener('keydown', k); render(); };
+    document.body.appendChild(dlg); dlg.classList.add('is-in'); document.documentElement.classList.add('gm-open'); if (window.GMFX) GMFX.fadeIn(dlg, dlg.querySelector('.gm-p__box'));
+    let shut = false;
+    const close = () => { if (shut) return; shut = true; removeEventListener('keydown', k); const y = scrollY; render({ quiet: true }); if (Math.abs(scrollY - y) > 1) scrollTo({ top: y, behavior: 'instant' }); const fin = () => { dlg.remove(); if (!document.querySelector('.gm-player')) document.documentElement.classList.remove('gm-open'); }; if (window.GMFX) GMFX.fadeOut(dlg, dlg.querySelector('.gm-p__box')).then(fin); else fin(); const pb = app.querySelector('[data-prog]'); if (pb) pb.focus({ preventScroll: true }); };
     const k = e => { if (e.key === 'Escape') close(); };
     addEventListener('keydown', k);
     dlg.addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (!c) return; if (c.dataset.c === 'close') close(); if (c.dataset.c === 'clear' && confirm(T('Delete all game results on this device?', 'حذف كل نتائج الألعاب على هذا الجهاز؟'))) { db.sessions = []; save(); close(); ERLY.toast && ERLY.toast(T('Game data cleared.', 'تم مسح بيانات الألعاب.')); } });
     dlg.querySelector('[data-c="close"]').focus();
   }
 
-  if (window.I18N && I18N.onChange) I18N.onChange(render);
+  if (window.I18N && I18N.onChange) I18N.onChange(() => render({ quiet: true }));
+  /* v48 scroll memory. The browser's own restoration ran before the list had its final height and fought the game
+     history entries, so the page keeps its own: the list's position is saved as the student scrolls and when the page is
+     hidden, and put back on a refresh or a Back/Forward return to this page (a fresh visit starts at the top). */
+  try { history.scrollRestoration = 'manual'; } catch (e) { /* older browsers */ }
+  const YKEY = 'gm-list-y';
+  const navType = (() => { try { const n = performance.getEntriesByType('navigation')[0]; return n ? n.type : ''; } catch (e) { return ''; } })();
+  const saveY = () => { try { sessionStorage.setItem(YKEY, String(Math.round(scrollY))); } catch (e) { /* private mode */ } };
+  let yT = 0; addEventListener('scroll', () => { if (!yT) yT = setTimeout(() => { yT = 0; saveY(); }, 160); }, { passive: true });
+  addEventListener('pagehide', saveY);
   render();
-  // a deep link (?play=words) — used by the Growth Plan's daily activities
-  const q = new URLSearchParams(location.search).get('play'); const g0 = q && GAMES.find(g => g.id === q); if (g0) play(g0);
+  if (navType === 'reload' || navType === 'back_forward') { let y0 = 0; try { y0 = +sessionStorage.getItem(YKEY) || 0; } catch (e) { /* none */ } if (y0 > 0) { const r = document.documentElement, sb = r.style.scrollBehavior; r.style.scrollBehavior = 'auto'; scrollTo(0, y0); r.style.scrollBehavior = sb; } }
+  // the browser's Back / Forward between the list and a game
+  addEventListener('popstate', () => {
+    const id = history.state && history.state.gm;
+    if (current && current.id !== id) current.close();
+    if (id && !current) { const g = GAMES.find(x => x.id === id); if (g) play(g, { history: 'none', viaPush: true, from: cardOf(id) }); }
+  });
+  // a deep link (?play=words) — used by the Growth Plan's daily activities. If this tab put it there itself (a refresh
+  // while playing), the list entry is still beneath it and Back goes there.
+  const q = new URLSearchParams(location.search).get('play'); const g0 = q && GAMES.find(g => g.id === q); if (g0) play(g0, { history: 'none', viaPush: !!(history.state && history.state.gm === g0.id), from: navType === 'reload' ? null : cardOf(g0.id) });
   window.ERLY = window.ERLY || {};
-  ERLY.games = { current: () => live, list: () => GAMES.map(g => ({ id: g.id, cat: g.cat, title: g.title })), sessions: () => db.sessions.slice(), play: id => play(GAMES.find(g => g.id === id)), _data: () => db };
+  ERLY.games = { current: () => live, list: () => GAMES.map(g => ({ id: g.id, cat: g.cat, title: g.title })), sessions: () => db.sessions.slice(), play: id => play(GAMES.find(g => g.id === id), { history: 'push', from: cardOf(id) }), open: () => current && current.id, _data: () => db };
 })();
