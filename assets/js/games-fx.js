@@ -18,7 +18,9 @@
   const DUR = { enter: 520, back: 420, reveal: 560, step: 45, swapOut: 140 };
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches || root.classList.contains('a11y-still');
   const anim = (el, kf, o) => (el && el.animate ? el.animate(kf, Object.assign({ fill: 'both' }, o)) : null);
-  const done = a => (a && a.finished ? a.finished.catch(() => {}) : Promise.resolve());
+  // an animation's end, but never later than its own length + 250 ms: a throttled or hidden tab may never report it, and
+  // nothing (a category switch, closing a game) may ever wait on a transition that does not finish
+  const done = a => { if (!a || !a.finished) return Promise.resolve(); const t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null, ms = t && isFinite(t.endTime) ? t.endTime : 800; return Promise.race([a.finished.catch(() => {}), new Promise(r => setTimeout(r, ms + 250))]); };
 
   /* ---------- reveal ---------- */
   let io = null;
@@ -29,7 +31,14 @@
       const vis = es.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left);
       vis.forEach((e, i) => { e.target.style.setProperty('--stag', Math.min(i, 8) * DUR.step + 'ms'); e.target.classList.add('is-in'); io.unobserve(e.target); });
     }, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 });
-    scope.classList.add('gm-reveal'); cards.forEach(c => io.observe(c));
+    scope.classList.add('gm-reveal');
+    // cards already on screen rise in now and cards above the screen are simply shown: neither waits for the observer
+    // (which a busy or background tab may deliver late) — only cards further down reveal as they scroll into view
+    let k = 0;
+    cards.forEach(c => { const r = c.getBoundingClientRect();
+      if (r.bottom <= 0) c.classList.add('is-in', 'is-quiet');
+      else if (r.top < innerHeight) { c.style.setProperty('--stag', Math.min(k++, 8) * DUR.step + 'ms'); c.classList.add('is-in'); }
+      else io.observe(c); });
   }
   /* mark everything already placed as revealed (a quiet re-render must not replay the entrance) */
   const settle = scope => scope.querySelectorAll('.gm-card').forEach(c => c.classList.add('is-in', 'is-quiet'));

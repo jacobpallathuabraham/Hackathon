@@ -33,8 +33,7 @@ const BASE = process.env.ERLY_BASE || 'http://localhost:8765/';
     assert.equal(await p.locator('.gm-arena .gm-card').count(), 12);
     assert.ok(await p.locator('.gm-arena h2').isVisible());
     await p.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 300) { scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); } });
-    await p.waitForTimeout(900);
-    assert.equal(await p.evaluate(() => [...document.querySelectorAll('.gm-card')].filter(c => getComputedStyle(c).opacity !== '1').length), 0, 'all cards visible after scrolling');
+    await p.waitForFunction(() => [...document.querySelectorAll('.gm-card')].every(c => +getComputedStyle(c).opacity > 0.99), null, { timeout: 4000 }); // all cards visible after scrolling
   });
 
   await t('Scenario A: the game’s Back returns to the same scroll position, with focus on that game’s card', async () => {
@@ -70,10 +69,10 @@ const BASE = process.env.ERLY_BASE || 'http://localhost:8765/';
 
   await t('category switch: the new cards appear, the tab keeps focus, and the address does not change', async () => {
     await p.evaluate(() => scrollTo(0, document.querySelector('.gm-arena').offsetTop));
-    await p.click('[data-set="cat:memory"]'); await p.waitForTimeout(300);
-    assert.equal(await p.locator('.gm-card').count(), 2);
-    assert.equal(await p.evaluate(() => document.activeElement.dataset.set), 'cat:memory');
-    await p.waitForFunction(() => [...document.querySelectorAll('.gm-card')].every(c => getComputedStyle(c).opacity === '1'), null, { timeout: 4000 });
+    await p.click('[data-set="cat:memory"]');
+    await p.waitForFunction(() => document.querySelectorAll('.gm-card').length === 2, null, { timeout: 4000 });
+    await p.waitForFunction(() => document.activeElement && document.activeElement.dataset.set === 'cat:memory', null, { timeout: 2000 });
+    await p.waitForFunction(() => [...document.querySelectorAll('.gm-card')].every(c => +getComputedStyle(c).opacity > 0.99), null, { timeout: 4000 });
     await p.click('[data-set="cat:all"]'); await p.waitForFunction(() => document.querySelectorAll('.gm-card').length === 12, null, { timeout: 4000 });
     assert.match(p.url(), /games\.html$/);
   });
@@ -88,10 +87,10 @@ const BASE = process.env.ERLY_BASE || 'http://localhost:8765/';
   await t('Scenario E: refresh keeps the list position; refresh with a game open re-opens it and Back then returns to the list', async () => {
     const y0 = await scrollToCard(p, 'rotate'); await p.waitForTimeout(400); /* refresh: no click involved */
     await p.reload(); await p.waitForTimeout(1200); assert.ok(Math.abs(await Y(p) - y0) <= 2, 'list position after refresh: ' + await Y(p) + ' vs ' + y0);
-    await open(p, 'rotate'); await p.reload(); await p.waitForSelector('.gm-player .gm-intro');
+    const y1 = await open(p, 'rotate'); await p.reload(); await p.waitForSelector('.gm-player .gm-intro');
     assert.equal(await p.evaluate(() => ERLY.games.open()), 'rotate');
     await p.click('.gm-player [data-c="back"]'); await closed(p); assert.match(p.url(), /games\.html$/);
-    assert.ok(Math.abs(await Y(p) - y0) <= 2, 'back at the list position');
+    assert.ok(Math.abs(await Y(p) - y1) <= 2, 'back at the list position: ' + await Y(p) + ' vs ' + y1);
   });
 
   await t('Scenario E: a deep link (?play=words) — Back shows the list without adding history, and the browser’s Back then leaves', async () => {
@@ -135,6 +134,6 @@ const BASE = process.env.ERLY_BASE || 'http://localhost:8765/';
     await p.focus('.gm-player [data-c="back"]'); await p.keyboard.press('Enter'); await closed(p);
   });
 
-  await t('no page errors', async () => { assert.deepEqual(errors, []); });
+  await t('no page errors', async () => { if (errors.length) console.log('     ' + errors.map(e => e.slice(0, 240)).join('\n     ')); assert.equal(errors.length, 0); });
   console.log(`\n${pass}/${pass + fail} passed`); await browser.close(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
