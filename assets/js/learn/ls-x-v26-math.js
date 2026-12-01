@@ -42,6 +42,11 @@
   function solution(E) { const a = sub(E.L.a, E.R.a), b = sub(E.R.b, E.L.b); if (isZ(a)) return isZ(b) ? 'all' : 'none'; return div(b, a); }
 
   /* ================= Equation Balance Studio ================= */
+  /* v49: equations that come from real situations — the solved value is read back as an answer to the story */
+  const STORIES = [[T('Taxi: $3 fee + $1.50 per km; you paid $18. How far?', 'سيارة أجرة: ٣$ + ١٫٥$ لكل كم؛ دفعت ١٨$. كم المسافة؟'), '1.5x + 3 = 18', T('the trip was {x} km long', 'طول الرحلة {x} كم')],
+    [T('Phone plans: $10 + $2/GB vs $25 + $0.50/GB. When do they cost the same?', 'باقتان: متى تتساويان؟'), '2x + 10 = 0.5x + 25', T('both plans cost the same at {x} GB', 'تتساوى الباقتان عند {x} جيجابايت')],
+    [T('Three friends share a bill: each pays x, plus a $6 tip in total; the total was $51.', 'ثلاثة أصدقاء يتقاسمون فاتورة'), '3x + 6 = 51', T('each friend paid ${x}', 'دفع كل صديق {x}$')],
+    [T('A rectangle is 4 cm longer than it is wide; its perimeter is 32 cm.', 'مستطيل طوله أكبر من عرضه بـ٤ سم؛ محيطه ٣٢ سم'), '2(x + x + 4) = 32', T('the width is {x} cm (and the length {x+4} cm)', 'العرض {x} سم')]];
   const PRESETS = ['x + 4 = 9', '3x + 5 = 20', '5x − 7 = 2x + 8', '2(x + 3) = 14', 'x/2 + 1 = 4', '4 − x = 2x − 11', '6x + 2 = 6x − 1'];
   D['equation-balance'] = { wide: true,
     intro: 'An equation is a balance: the two sides are **equal**. Here each side is drawn as weights on a scale — **x-blocks** for the unknown and **unit tiles** for numbers (red tiles are negative).\n\nYou can type any **linear** equation. Then choose an operation. Every operation is applied to **both sides**, so the scale stays level and the solution never changes — until the equation says **x = …**.',
@@ -59,6 +64,8 @@
       host.innerHTML = `<div class="v26-ws eb">
         <form class="v26-bar eb__in"><label class="sr-only" for="ebIn">${T('Equation', 'المعادلة')}</label><input id="ebIn" class="ls-input" style="flex:1;min-width:200px;font:600 1.05rem var(--f-mono,ui-monospace)" value="3x + 5 = 20" autocomplete="off" spellcheck="false"><button class="v26-tool" type="submit">${T('Start with this equation', 'ابدأ')}</button></form>
         <div class="v26-bar" role="group" aria-label="${T('Examples', 'أمثلة')}">${PRESETS.map(p => `<button type="button" class="v26-tool" data-pre="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+        <div class="v26-bar" role="group" aria-label="${T('From a real situation', 'من موقف حقيقي')}"><span class="v26-hint" style="margin:0">${T('From a real situation:', 'من موقف حقيقي:')}</span>${STORIES.map((st, i) => `<button type="button" class="v26-tool" data-story="${i}">${esc(st[1])}</button>`).join('')}</div>
+        <p class="v26-hint eb__story" hidden></p>
         <p class="eb__err ls-fb ls-fb--warn" role="alert" hidden></p>
         <div class="v26-eq" aria-live="polite"></div>
         <svg class="v26-svg eb__svg" viewBox="0 0 900 330" role="img"></svg>
@@ -69,7 +76,7 @@
           <p class="v26-hint eb__hint"></p></div>
           <div class="v26-card"><h3>${T('Test a value of x', 'اختبر قيمة')}</h3><label class="kx-range"><span class="kx-range__t">x <output class="eb__xo">0</output></span><input type="range" class="eb__x" min="-10" max="10" step="0.5" value="0" aria-label="x"></label><p class="v26-out eb__test"></p></div></div>
         <div class="v26-card"><h3>${T('Your steps', 'خطواتك')}</h3><ol class="eb__log v26-out"></ol></div></div>`;
-      const $ = s => host.querySelector(s); let E = null, X0 = null, hist = [], log = [], tx = 0, tilt = K.spring(0, 9);
+      const $ = s => host.querySelector(s); let E = null, X0 = null, hist = [], log = [], tx = 0, tilt = K.spring(0, 9), story = -1;
       const M = K.motor(c, host, () => draw()).add(tilt);
       function start(src) { const err = $('.eb__err'); try { E = parseEq(src); err.hidden = true; } catch (e) { err.hidden = false; err.textContent = e.message; return; } X0 = solution(E); hist = []; log = [{ eq: E, why: T('Start', 'البداية') }]; refresh(); }
       function apply(op, k, isX, oneSide) {
@@ -100,7 +107,7 @@
         const h = $('.eb__hint');
         if (sol === 'none') h.innerHTML = IL(T('The x terms are gone and what is left is **false** — this equation has **no solution**.', 'لا حل.'));
         else if (sol === 'all') h.innerHTML = IL(T('What is left is **always true** — **every** value of x is a solution.', 'كل x حل.'));
-        else if (solved) h.innerHTML = IL(T(`**Solved: x = ${fs(sol)}.** Check it with the test slider.`, `**تم الحل: x = ${fs(sol)}**`));
+        else if (solved) h.innerHTML = IL(T(`**Solved: x = ${fs(sol)}.** Check it with the test slider.`, `**تم الحل: x = ${fs(sol)}**`)) + (story >= 0 && $('#ebIn').value === STORIES[story][1] ? ' ' + IL(`**${T('In the story', 'في القصة')}:** ${STORIES[story][2].replace('{x+4}', String(+(val(sol) + 4).toFixed(2))).replace(/\{x\}/g, String(+val(sol).toFixed(2)))}.`) : '');
         else h.innerHTML = IL(T('Pick a suggested step, or apply your own. Each operation is applied to **both sides**.', 'اختر خطوة.'));
         if (X0 && typeof X0 === 'object' && typeof sol === 'object' && val(sol) !== val(X0) && one) h.innerHTML += ' ' + IL(T(`**The solution changed** from ${fs(X0)} to ${fs(sol)}: changing one side only makes a different equation.`, 'تغيّر الحل.'));
         $('.eb__log').innerHTML = log.map(r => `<li${r.bad ? ' style="color:var(--red,#c0392b)"' : ''}><b>${esc(side(r.eq.L))} = ${esc(side(r.eq.R))}</b> <span class="at-muted">— ${esc(r.why)}</span></li>`).join('');
@@ -134,7 +141,8 @@
       }
       host.querySelector('.eb__in').addEventListener('submit', e => { e.preventDefault(); start($('#ebIn').value); });
       host.addEventListener('click', e => {
-        const pre = e.target.closest('[data-pre]'); if (pre) { $('#ebIn').value = pre.dataset.pre; start(pre.dataset.pre); return; }
+        const sty = e.target.closest('[data-story]'); if (sty) { const S2 = STORIES[+sty.dataset.story]; $('#ebIn').value = S2[1]; start(S2[1]); story = +sty.dataset.story; const el = $('.eb__story'); el.hidden = false; el.innerHTML = IL(`**${S2[0]}** ${T('Let x be the unknown: the equation is', 'لتكن x المجهول: المعادلة')} **${S2[1]}**.`); refresh(); return; }
+        const pre = e.target.closest('[data-pre]'); if (pre) { $('#ebIn').value = pre.dataset.pre; start(pre.dataset.pre); story = -1; $('.eb__story').hidden = true; return; }
         const b = e.target.closest('[data-op]'); if (b) { apply(b.dataset.op, F(+b.dataset.n, +b.dataset.d), b.dataset.x === '1', $('.eb__one').checked); return; }
         if (e.target.closest('.eb__go')) { const raw = $('.eb__k').value.replace(/[−–]/g, '-').replace(/\s+/g, ''); try { const isX = /x$/.test(raw); const t = parseSide(raw); const k = isX ? t.a : t.b; if (isX && !isZ(t.b)) throw new Error(); apply($('.eb__op').value, k, isX, $('.eb__one').checked); } catch (er) { flash(T('Type a number (like 3 or 1/2) or an x term (like 2x).', 'اكتب عدداً أو حداً.')); } }
         if (e.target.closest('.eb__undo') && hist.length) { E = hist.pop(); log.pop(); refresh(); }

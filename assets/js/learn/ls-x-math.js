@@ -18,7 +18,13 @@
     apply: [q('x-fp1', 'y = f(x + 2) is the graph of f moved…', ['2 right', '2 left', '2 up', '2 down'], 1, 'Inside the bracket: the opposite direction.'), q('x-fp2', 'y = 3 sin x compared with y = sin x has…', ['three times as many waves', 'three times the height', 'moved 3 up', 'no change'], 1, 'Multiplying the output stretches vertically.')],
     summary: ['f(x − a): shift right by a; f(x) + b: shift up by b.', 'a·f(x): vertical stretch; f(bx): horizontal squash.', 'Graphs are pictures of every input–output pair at once.'],
     build(host, c) {
-      const S = K.stage(host, 800, 440); let fx = ['(x-a)^2+b', 'a*sin(b*x)', ''], fns = [], err = ['', '', ''], trace = null;
+      const S = K.stage(host, 800, 440); let fx = ['(x-a)^2+b', 'a*sin(b*x)', ''], fns = [], err = ['', '', ''], trace = null, lastKeys = [];
+      /* key points found numerically in the visible window: sign changes of f (bisection, skipping jumps at asymptotes) and of its slope (ternary search) */
+      function keyPts(f, xr) { const N = 600, xs = [], ys = []; for (let i = 0; i <= N; i++) { const x = xr[0] + (xr[1] - xr[0]) * i / N; xs.push(x); ys.push(f(x)); }
+        const fin = ys.filter(isFinite), span = fin.length ? Math.max(...fin) - Math.min(...fin) : 0, roots = [], turns = [];
+        for (let i = 0; i < N; i++) { const a = ys[i], b = ys[i + 1]; if (!isFinite(a) || !isFinite(b)) continue; if (a === 0) { roots.push(xs[i]); continue; } if (a * b < 0 && Math.abs(a - b) < span * 0.5 + 1e-9) { let lo = xs[i], hi = xs[i + 1], flo = a; for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2, fm = f(m); if (flo * fm <= 0) hi = m; else { lo = m; flo = fm; } } roots.push((lo + hi) / 2); } }
+        for (let i = 1; i < N; i++) { const a = ys[i - 1], b = ys[i], c = ys[i + 1]; if (![a, b, c].every(isFinite)) continue; const mx = b > a && b >= c, mn = b < a && b <= c; if (!mx && !mn) continue; let lo = xs[i - 1], hi = xs[i + 1]; for (let k = 0; k < 60; k++) { const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3; if (mx ? f(m1) < f(m2) : f(m1) > f(m2)) lo = m1; else hi = m2; } const x = (lo + hi) / 2, y = f(x); if (isFinite(y) && Math.abs(y - b) < span * 0.25 + 1e-6) turns.push([x, y]); }
+        const yint = xr[0] <= 0 && xr[1] >= 0 ? f(0) : null; return { roots: roots.filter((x, i, a) => !i || Math.abs(x - a[i - 1]) > 1e-6), turns, yint, lo: fin.length ? Math.min(...fin) : null, hi: fin.length ? Math.max(...fin) : null, gaps: fin.length < ys.length }; }
       const sa = K.spring(1), sb = K.spring(1), sc = K.spring(0), vx = K.spring(0, 10), vy = K.spring(0, 10), vs = K.spring(40, 10);
       const box = document.createElement('div'); box.className = 'kx-fns'; box.innerHTML = fx.map((f, i) => `<label class="kx-inline" style="--c:var(--k-${COLS[i]})"><b style="color:${K.pal()[COLS[i]]}">${'fgh'[i]}(x) =</b><input class="kx-input" data-fx="${i}" value="${esc(f)}" spellcheck="false" autocomplete="off" aria-label="${'fgh'[i]}(x)"></label><p class="kx-err" data-fe="${i}"></p>`).join(''); host.appendChild(box);
       const ctl = K.controls(host, [{ k: 'range', id: 'a', label: 'a', min: -5, max: 5, step: 0.1, val: 1, d: 1 }, { k: 'range', id: 'b', label: 'b', min: -5, max: 5, step: 0.1, val: 1, d: 1 }, { k: 'range', id: 'c', label: 'c', min: -5, max: 5, step: 0.1, val: 0, d: 1 }, { k: 'row' }, { k: 'chips', id: 'pre', label: T('Try', 'جرّب'), opts: [['p', 'a(x−b)²+c'], ['s', 'a·sin(bx)+c'], ['e', 'a·e^(bx)'], ['r', 'a/(x−b)+c'], ['ab', 'a|x−b|+c']], val: '' }, { k: 'btn', id: 'zi', label: '＋' }, { k: 'btn', id: 'zo', label: '−' }, { k: 'btn', id: 'home', label: T('Centre', 'توسيط') }, { k: 'end' }], (id, v) => {
@@ -38,13 +44,20 @@
         const Pl = K.pal(), G = S.g; S.clear(Pl.bg2); const hw = 400 / vs.v, hh = 220 / vs.v, xr = [vx.v - hw, vx.v + hw], yr = [vy.v - hh, vy.v + hh];
         const A = K.axes(G, [0, 0, 800, 440], xr, yr, { ticks: 10 }); const sc0 = { a: sa.v, b: sb.v, c: sc.v };
         fns.forEach((f, i) => { if (f) K.plot(G, A, x => f(Object.assign({ x }, sc0)), xr[0], xr[1], Pl[COLS[i]], 3, 700); });
+        // v49: key points of every graph in view — x-intercepts, the y-intercept and turning points — and its range in view
+        lastKeys = fns.map(f => (f ? keyPts(x => f(Object.assign({ x }, sc0)), xr) : null));
+        lastKeys.forEach((k, i) => { if (!k) return; const col = Pl[COLS[i]];
+          k.roots.forEach(x => { G.strokeStyle = col; G.lineWidth = 2.5; G.fillStyle = Pl.bg2; G.beginPath(); G.arc(A.X(x), A.Y(0), 5.5, 0, 7); G.fill(); G.stroke(); });
+          k.turns.forEach(([x, y]) => { G.fillStyle = col; G.save(); G.translate(A.X(x), A.Y(y)); G.rotate(Math.PI / 4); G.fillRect(-5, -5, 10, 10); G.restore(); if (k.turns.length <= 3) K.text(G, `(${fmt(x, 2)}, ${fmt(y, 2)})`, A.X(x) + 9, A.Y(y) + (y >= 0 ? -9 : 18), { s: 11, c: col, w: 650 }); });
+          if (k.yint != null && isFinite(k.yint)) { G.fillStyle = col; G.beginPath(); G.arc(A.X(0), A.Y(k.yint), 4, 0, 7); G.fill(); } });
         let line = '';
         if (trace != null && fns.some(Boolean)) { const x = A.IX(trace); G.strokeStyle = Pl.muted; G.setLineDash([4, 4]); G.beginPath(); G.moveTo(trace, 0); G.lineTo(trace, 440); G.stroke(); G.setLineDash([]);
           fns.forEach((f, i) => { if (!f) return; const y = f(Object.assign({ x }, sc0)); if (!isFinite(y)) return; G.fillStyle = Pl[COLS[i]]; G.beginPath(); G.arc(trace, A.Y(y), 6, 0, 7); G.fill(); K.tag(G, `${'fgh'[i]}(${fmt(x, 2)}) = ${fmt(y, 2)}`, trace + 70, A.Y(y) - 14, Pl[COLS[i]]); line += `${'fgh'[i]}(${fmt(x, 2)}) = **${fmt(y, 3)}**  `; }); }
-        read.innerHTML = IL(line || `a = **${fmt(sa.v, 2)}**, b = **${fmt(sb.v, 2)}**, c = **${fmt(sc.v, 2)}**. View x from ${fmt(xr[0], 1)} to ${fmt(xr[1], 1)}. Move over the graph to trace.`);
+        const keyLine = lastKeys.map((k, i) => { if (!k) return ''; const L = n => n.length > 4 ? n.slice(0, 4).join(', ') + ', …' : n.join(', ') || T('none in view', 'لا يوجد'); return `**${'fgh'[i]}**: ${T('x-intercepts', 'المقاطع السينية')} ${L(k.roots.map(x => fmt(x, 2)))}; ${T('y-intercept', 'المقطع الصادي')} ${k.yint == null || !isFinite(k.yint) ? '—' : fmt(k.yint, 2)}; ${T('turning points', 'نقاط الانعطاف')} ${L(k.turns.map(([x, y]) => `(${fmt(x, 2)}, ${fmt(y, 2)})`))}; ${T('values in view', 'القيم في العرض')} ${k.lo == null ? '—' : `${fmt(k.lo, 2)} ${T('to', 'إلى')} ${fmt(k.hi, 2)}`}${k.gaps ? T(' — undefined for some x here (outside its domain)', ' — غير معرفة لبعض x') : ''}.`; }).filter(Boolean).join(' ');
+        read.innerHTML = IL(line || `a = **${fmt(sa.v, 2)}**, b = **${fmt(sb.v, 2)}**, c = **${fmt(sc.v, 2)}**. ${keyLine} ${T('Rings: x-intercepts · diamonds: turning points · dot: y-intercept. Move over the graph to trace.', 'الحلقات: المقاطع · المعينات: نقاط الانعطاف.')}`);
       }).add(sa, sb, sc, vx, vy, vs);
       M.draw();
-      return { destroy() { S.destroy(); }, reset() { ctl.reset(); sa.set(1, true); sb.set(1, true); sc.set(0, true); vx.set(0, true); vy.set(0, true); vs.set(40, true); fx = ['(x-a)^2+b', 'a*sin(b*x)', '']; box.querySelectorAll('[data-fx]').forEach((el, i) => { el.value = fx[i]; }); compile(); M.draw(); },
+      return { _keys: () => lastKeys, destroy() { S.destroy(); }, reset() { ctl.reset(); sa.set(1, true); sb.set(1, true); sc.set(0, true); vx.set(0, true); vy.set(0, true); vs.set(40, true); fx = ['(x-a)^2+b', 'a*sin(b*x)', '']; box.querySelectorAll('[data-fx]').forEach((el, i) => { el.value = fx[i]; }); compile(); M.draw(); },
         observe() { const f = fns[0]; const v = ctl.val; return { text: f ? `f(x) = ${esc(fx[0])} with a = ${fmt(v.a, 1)}, b = ${fmt(v.b, 1)}, c = ${fmt(v.c, 1)}: f(0) = **${fmt(f({ x: 0, a: v.a, b: v.b, c: v.c }), 3)}**, f(3) = **${fmt(f({ x: 3, a: v.a, b: v.b, c: v.c }), 3)}**. ${/x-a|x−a/.test(fx[0]) && v.a > 0 ? `Replacing x by (x − ${fmt(v.a, 1)}) moved the graph **${fmt(v.a, 1)} to the right**.` : ''}` : 'Type a function to explore.', predOk: p => p === 1 }; }, _fns: () => fns };
     }
   };
@@ -89,12 +102,12 @@
     apply: [q('x-uc1', 'cos 180° equals…', ['1', '0', '−1', 'undefined'], 2, 'The point is at (−1, 0).'), q('x-uc2', 'For every angle, sin²θ + cos²θ equals…', ['0', '1', '2', 'it varies'], 1, 'Pythagoras on the unit circle.')],
     summary: ['Point on the unit circle = (cos θ, sin θ).', 'Signs by quadrant: ASTC.', 'sin²θ + cos²θ = 1.'],
     build(host, c) {
-      const S = K.stage(host, 800, 380); const sth = K.spring(40, 12); let spin = false; const quads = new Set();
-      const ctl = K.controls(host, [{ k: 'range', id: 'th', label: 'θ', min: 0, max: 360, step: 1, val: 40, unit: '°' }, { k: 'row' }, { k: 'toggle', id: 'spin', label: T('Keep turning', 'استمر بالدوران'), val: false }, { k: 'end' }], (id, v) => { if (id === 'th') sth.set(v); if (id === 'spin') { spin = v; if (v) M.play(); else M.pause(); } M.kick(); c.onChange(); });
+      const S = K.stage(host, 800, 380); const sth = K.spring(40, 12); let spin = false, sp = 40, dir = 1; const quads = new Set(); // v49: speed and direction
+      const ctl = K.controls(host, [{ k: 'range', id: 'th', label: 'θ', min: 0, max: 360, step: 1, val: 40, unit: '°' }, { k: 'range', id: 'sp', label: T('Turning speed', 'سرعة الدوران'), min: 5, max: 180, step: 5, val: 40, unit: '°/s' }, { k: 'row' }, { k: 'toggle', id: 'spin', label: T('Keep turning (play / pause)', 'استمر بالدوران (تشغيل / إيقاف)'), val: false }, { k: 'chips', id: 'dir', label: T('Direction', 'الاتجاه'), opts: [[1, T('Anticlockwise ↺', 'عكس عقارب الساعة ↺')], [-1, T('Clockwise ↻ (reverse)', 'مع عقارب الساعة ↻')]], val: 1 }, { k: 'end' }], (id, v) => { if (id === 'sp') sp = v; if (id === 'dir') dir = v; if (id === 'th') sth.set(v); if (id === 'spin') { spin = v; if (v) M.play(); else M.pause(); } M.kick(); c.onChange(); });
       const read = readout(host); const cx = 170, cy = 190, R = 130;
       K.drag(S, () => [{ id: 'p', x: cx + R * Math.cos(sth.v * Math.PI / 180), y: cy - R * Math.sin(sth.v * Math.PI / 180), r: 18 }], (id, x, y) => { let a = Math.atan2(cy - y, x - cx) * 180 / Math.PI; if (a < 0) a += 360; ctl.set('th', Math.round(a)); sth.set(a, true); M.kick(); c.onChange(); });
       const M = K.motor(c, host, dt => {
-        if (spin) { sth.v = (sth.v + dt * 40) % 360; sth.t = sth.v; ctl.set('th', Math.round(sth.v)); }
+        if (spin) { sth.v = ((sth.v + dt * sp * dir) % 360 + 360) % 360; sth.t = sth.v; ctl.set('th', Math.round(sth.v)); }
         const Pl = K.pal(), G = S.g, th = sth.v, r = th * Math.PI / 180, px = cx + R * Math.cos(r), py = cy - R * Math.sin(r); S.clear(Pl.bg2); quads.add(Math.floor((th % 360) / 90));
         G.strokeStyle = Pl.line; G.lineWidth = 1; G.beginPath(); G.moveTo(cx - R - 20, cy); G.lineTo(cx + R + 20, cy); G.moveTo(cx, cy - R - 20); G.lineTo(cx, cy + R + 20); G.stroke();
         G.strokeStyle = Pl.muted; G.lineWidth = 2; G.beginPath(); G.arc(cx, cy, R, 0, 7); G.stroke(); G.strokeStyle = Pl.gold; G.lineWidth = 2; G.beginPath(); G.arc(cx, cy, 26, 0, -r, true); G.stroke();
@@ -111,7 +124,7 @@
       }).add(sth);
       M.draw();
       return { play() { spin = true; ctl.set('spin', true); M.play(); }, pause() { spin = false; ctl.set('spin', false); M.pause(); }, running: () => M.playing(), destroy() { S.destroy(); },
-        reset() { ctl.reset(); spin = false; sth.set(40, true); quads.clear(); M.pause(); },
+        reset() { ctl.reset(); spin = false; sp = 40; dir = 1; sth.set(40, true); quads.clear(); M.pause(); }, _state: () => ({ th: sth.v, sp, dir, spin, sin: Math.sin(sth.v * Math.PI / 180), cos: Math.cos(sth.v * Math.PI / 180) }),
         observe() { const th = ctl.val.th, r = th * Math.PI / 180; return { text: `At **${th}°**: sin = ${fmt(Math.sin(r), 3)}, cos = ${fmt(Math.cos(r), 3)}. You have visited **${quads.size} of 4** quadrants.${th > 90 && th < 180 ? ' In this quadrant sin is positive and cos negative.' : ''}`, predOk: p => p === 1 }; } };
     }
   };
@@ -199,10 +212,11 @@
     apply: [q('x-st1', 'Data: 2, 3, 3, 4, 100. The best typical value is the…', ['mean (22.4)', 'median (3)', 'range', 'maximum'], 1, 'The outlier distorts the mean.'), q('x-st2', 'All values are equal. The standard deviation is…', ['1', '0', 'the mean', 'undefined'], 1, 'No spread at all.')],
     summary: ['Mean: affected by every value, including outliers.', 'Median: middle value; resistant to outliers.', 'Range, IQR, SD measure spread.'],
     build(host, c) {
-      const S = K.stage(host, 800, 300); const START = [42, 55, 58, 61, 64, 66, 70, 74, 81]; let d = START.slice(); const smn = K.spring(63), smd = K.spring(64);
+      const S = K.stage(host, 800, 440); const START = [42, 55, 58, 61, 64, 66, 70, 74, 81]; /* v49: + histogram, mode and variance */ let d = START.slice(); const smn = K.spring(63), smd = K.spring(64);
       const ctl = K.controls(host, [{ k: 'btn', id: 'add', label: T('Add a point', 'أضف نقطة') }, { k: 'btn', id: 'rem', label: T('Remove last', 'احذف الأخيرة') }, { k: 'btn', id: 'out', label: T('Add an outlier (100)', 'أضف قيمة شاذة') }, { k: 'btn', id: 'reset', label: T('Original data', 'البيانات الأصلية') }], id => { if (id === 'add') d.push(50 + Math.round(Math.random() * 30)); if (id === 'rem' && d.length > 2) d.pop(); if (id === 'out') d.push(100); if (id === 'reset') d = START.slice(); M.kick(); c.onChange(); });
       const read = readout(host); const X = v => 40 + v / 100 * 720;
       const st = () => { const s = d.slice().sort((a, b) => a - b), n = s.length, mean = s.reduce((a, b) => a + b, 0) / n, med = n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2, q1 = quant(s, 0.25), q3 = quant(s, 0.75), sd = Math.sqrt(s.reduce((a, v) => a + (v - mean) ** 2, 0) / n); return { s, n, mean, med, q1, q3, sd, min: s[0], max: s[n - 1] }; };
+      function mode(a) { const f = {}; a.forEach(v => { f[v] = (f[v] || 0) + 1; }); const m = Math.max(...Object.values(f)); if (m === 1) return T('none (every value once)', 'لا يوجد'); return Object.keys(f).filter(k => f[k] === m).map(Number).sort((x, y) => x - y).join(', '); }
       function quant(s, p) { const pos = (s.length - 1) * p, lo = Math.floor(pos), hi = Math.ceil(pos); return s[lo] + (s[hi] - s[lo]) * (pos - lo); }
       const ys = i => 70 + (i % 3) * 18;
       K.drag(S, () => d.map((v, i) => ({ id: i, x: X(v), y: ys(i), r: 12 })), (i, x) => { d[i] = Math.round(clamp((x - 40) / 720 * 100, 0, 100)); M.kick(); c.onChange(); });
@@ -214,11 +228,16 @@
         G.fillStyle = Pl.green; G.fillRect(X(smd.v) - 7, 136, 14, 14); K.tag(G, `median ${fmt(smd.v, 1)}`, X(smd.v), 175, Pl.green);
         const by = 230; G.strokeStyle = Pl.ink; G.lineWidth = 2; G.beginPath(); G.moveTo(X(r.min), by); G.lineTo(X(r.q1), by); G.moveTo(X(r.q3), by); G.lineTo(X(r.max), by); G.moveTo(X(r.min), by - 12); G.lineTo(X(r.min), by + 12); G.moveTo(X(r.max), by - 12); G.lineTo(X(r.max), by + 12); G.stroke();
         G.fillStyle = Pl.violet; G.globalAlpha = 0.25; G.fillRect(X(r.q1), by - 22, X(r.q3) - X(r.q1), 44); G.globalAlpha = 1; G.strokeRect(X(r.q1), by - 22, X(r.q3) - X(r.q1), 44); G.strokeStyle = Pl.green; G.lineWidth = 3; G.beginPath(); G.moveTo(X(r.med), by - 22); G.lineTo(X(r.med), by + 22); G.stroke();
-        K.text(G, T('box plot', 'مخطط الصندوق'), 40, 290, { c: Pl.muted, s: 11 });
-        read.innerHTML = IL(`n = **${r.n}** · mean **${fmt(r.mean, 2)}** · median **${fmt(r.med, 1)}** · range **${r.max - r.min}** · IQR **${fmt(r.q3 - r.q1, 1)}** (quartiles by linear interpolation; the "median of each half" method gives ${(() => { const s2 = d.slice().sort((a, b) => a - b), n2 = s2.length, md = a => { const k = a.length; return k % 2 ? a[(k - 1) / 2] : (a[k / 2 - 1] + a[k / 2]) / 2; }; return fmt(md(s2.slice(Math.ceil(n2 / 2))) - md(s2.slice(0, Math.floor(n2 / 2))), 1); })()}) · standard deviation **${fmt(r.sd, 2)}** (population).`);
+        K.text(G, T('box plot', 'مخطط الصندوق'), 40, 270, { c: Pl.muted, s: 11 });
+        // histogram: class width 10 (0–9, 10–19, … 90–100), bar height = frequency
+        const bins = Array(10).fill(0); d.forEach(v => { bins[Math.min(9, Math.floor(v / 10))]++; }); const fmax = Math.max(1, ...bins), hb = 300, hh = 110;
+        G.strokeStyle = Pl.muted; G.lineWidth = 1; G.beginPath(); G.moveTo(X(0), hb + hh); G.lineTo(X(100), hb + hh); G.stroke();
+        bins.forEach((f, i) => { if (!f) return; const h = f / fmax * (hh - 14); G.fillStyle = Pl.blue; G.globalAlpha = 0.45; G.fillRect(X(i * 10) + 1, hb + hh - h, X(10) - X(0) - 2, h); G.globalAlpha = 1; G.strokeStyle = Pl.blue; G.strokeRect(X(i * 10) + 1, hb + hh - h, X(10) - X(0) - 2, h); K.text(G, String(f), X(i * 10 + 5), hb + hh - h - 4, { a: 'center', s: 11, c: Pl.ink }); });
+        for (let v = 0; v <= 100; v += 10) K.text(G, String(v), X(v), hb + hh + 14, { a: 'center', s: 10, c: Pl.muted }); K.text(G, T('histogram (class width 10; bar height = frequency)', 'مدرج تكراري (طول الفئة ١٠)'), 40, hb - 4, { c: Pl.muted, s: 11 });
+        read.innerHTML = IL(`n = **${r.n}** · mean **${fmt(r.mean, 2)}** · median **${fmt(r.med, 1)}** · range **${r.max - r.min}** · IQR **${fmt(r.q3 - r.q1, 1)}** (quartiles by linear interpolation; the "median of each half" method gives ${(() => { const s2 = d.slice().sort((a, b) => a - b), n2 = s2.length, md = a => { const k = a.length; return k % 2 ? a[(k - 1) / 2] : (a[k / 2 - 1] + a[k / 2]) / 2; }; return fmt(md(s2.slice(Math.ceil(n2 / 2))) - md(s2.slice(0, Math.floor(n2 / 2))), 1); })()}) · mode **${mode(d)}** · variance **${fmt(r.sd * r.sd, 2)}** · standard deviation **${fmt(r.sd, 2)}** (population: √variance).`);
       }).add(smn, smd);
       M.draw();
-      return { destroy() { S.destroy(); }, reset() { d = START.slice(); M.draw(); }, _stats: st, _set: v => { d = v.slice(); M.draw(); },
+      return { destroy() { S.destroy(); }, reset() { d = START.slice(); M.draw(); }, _stats: st, _set: v => { d = v.slice(); M.draw(); }, _state: () => Object.assign(st(), { mode: mode(d), hist: (() => { const b = Array(10).fill(0); d.forEach(v => { b[Math.min(9, Math.floor(v / 10))]++; }); return b; })() }),
         observe() { const r = st(); return { text: `Mean **${fmt(r.mean, 2)}**, median **${fmt(r.med, 1)}**: ${Math.abs(r.mean - r.med) > 3 ? `the mean has been pulled **${r.mean > r.med ? 'up' : 'down'}** by ${fmt(Math.abs(r.mean - r.med), 1)} relative to the median — an extreme value moves the mean, not the median.` : 'they are close, so the data is roughly balanced.'}`, predOk: p => p === 0 }; } };
     }
   };
