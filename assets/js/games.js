@@ -42,17 +42,17 @@
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = 0.92; speechSynthesis.speak(u); return true; } catch (e) { return false; }
   }
 
-  const CATS = {
-    reading: ['Reading comprehension', 'فهم المقروء', '#f97316', '📖'],
-    vocab: ['Vocabulary & language', 'المفردات واللغة', '#fb7185', '🔤'],
-    memory: ['Memory', 'الذاكرة', '#a855f7', '🧠'],
-    planning: ['Planning', 'التخطيط', '#22c55e', '🗺️'],
-    attention: ['Focus & attention', 'التركيز والانتباه', '#eab308', '🎯'],
-    listening: ['Listening', 'الاستماع', '#ec4899', '🎧'],
-    writing: ['Writing & creativity', 'الكتابة والإبداع', '#14b8a6', '✍️'],
-    spatial: ['Spatial & 3D', 'المكاني وثلاثي الأبعاد', '#38bdf8', '🧊'],
-    pattern: ['Pattern recognition', 'التعرّف على الأنماط', '#6366f1', '🔷'],
-    problem: ['Problem-solving', 'حل المشكلات', '#84cc16', '🧩']
+  const CATS = { // v50: harmonised palette (same as GMART.PAL, light tone)
+    reading: ['Reading comprehension', 'فهم المقروء', '#ef9b50', '📖'],
+    vocab: ['Vocabulary & language', 'المفردات واللغة', '#fb8c90', '🔤'],
+    memory: ['Memory', 'الذاكرة', '#c59af6', '🧠'],
+    planning: ['Planning', 'التخطيط', '#61ca8b', '🗺️'],
+    attention: ['Focus & attention', 'التركيز والانتباه', '#d5ab3a', '🎯'],
+    listening: ['Listening', 'الاستماع', '#ed8cc5', '🎧'],
+    writing: ['Writing & creativity', 'الكتابة والإبداع', '#00ccc4', '✍️'],
+    spatial: ['Spatial & 3D', 'المكاني وثلاثي الأبعاد', '#48befa', '🧊'],
+    pattern: ['Pattern recognition', 'التعرّف على الأنماط', '#98a9ff', '🔷'],
+    problem: ['Problem-solving', 'حل المشكلات', '#98c15f', '🧩']
   };
   // how to play — shown on each game's intro screen
   const HOW = {
@@ -494,21 +494,32 @@
   // achievements reward taking part only — never accuracy, speed or rank
   function badges() {
     const S = db.sessions, cats = new Set(S.map(x => (GAMES.find(g => g.id === x.g) || {}).cat).filter(Boolean)), days = new Set(S.map(x => new Date(x.at).toDateString())).size, mins = S.reduce((a, x) => a + (x.mins || 1), 0);
+    const nC = Object.keys(CATS).length, pr = (v, of) => [Math.min(1, v / of), `${Math.min(v, of)} / ${of}`];
+    // [id, icon, title, description, earned, [progress 0–1, progress text]] — icons are GMART line art (v50)
     return [
-      ['first', '🌱', ['First step', 'الخطوة الأولى'], ['Played your first game', 'لعبت أول لعبة'], S.length >= 1],
-      ['explorer', '🧭', ['Explorer', 'المستكشف'], ['Tried 3 different categories', 'جرّبت ٣ فئات مختلفة'], cats.size >= 3],
-      ['curious', '🌈', ['Curious mind', 'عقل فضولي'], ['Tried every category', 'جرّبت كل الفئات'], cats.size >= Object.keys(CATS).length],
-      ['steady', '🔁', ['Steady practice', 'تدريب منتظم'], ['Played on 3 different days', 'لعبت في ٣ أيام مختلفة'], days >= 3],
-      ['ten', '⏱️', ['Twenty minutes', 'عشرون دقيقة'], ['20 minutes of practice in total', '٢٠ دقيقة تدريب إجمالاً'], mins >= 20],
-      ['writer', '✍️', ['Storyteller', 'الراوي'], ['Finished a Story Spark', 'أنهيت شرارة القصة'], S.some(x => x.g === 'spark')],
-      ['solver', '🧩', ['Tower builder', 'باني الأبراج'], ['Moved a whole tower in Tower Shift', 'نقلت برجاً كاملاً'], S.some(x => x.g === 'hanoi')]
+      ['first', 'sprout', ['First step', 'الخطوة الأولى'], ['Played your first game', 'لعبت أول لعبة'], S.length >= 1, pr(S.length, 1)],
+      ['explorer', 'compass', ['Explorer', 'المستكشف'], ['Tried 3 different categories', 'جرّبت ٣ فئات مختلفة'], cats.size >= 3, pr(cats.size, 3)],
+      ['curious', 'rainbow', ['Curious mind', 'عقل فضولي'], ['Tried every category', 'جرّبت كل الفئات'], cats.size >= nC, pr(cats.size, nC)],
+      ['steady', 'repeat', ['Steady practice', 'تدريب منتظم'], ['Played on 3 different days', 'لعبت في ٣ أيام مختلفة'], days >= 3, pr(days, 3)],
+      ['ten', 'timer', ['Twenty minutes', 'عشرون دقيقة'], ['20 minutes of practice in total', '٢٠ دقيقة تدريب إجمالاً'], mins >= 20, pr(Math.round(mins), 20)],
+      ['writer', 'quill', ['Storyteller', 'الراوي'], ['Finished a Story Spark', 'أنهيت شرارة القصة'], S.some(x => x.g === 'spark'), pr(S.some(x => x.g === 'spark') ? 1 : 0, 1)],
+      ['solver', 'tower', ['Tower builder', 'باني الأبراج'], ['Moved a whole tower in Tower Shift', 'نقلت برجاً كاملاً'], S.some(x => x.g === 'hanoi'), pr(S.some(x => x.g === 'hanoi') ? 1 : 0, 1)]
     ];
   }
+  /* v50: "Your journey" — a stage in the hall's own palette: the games to continue (each with its world orb) and the
+     achievements as medals with progress rings. Achievements still reward taking part only. */
+  const medal = (ic, on, p) => { const C = 2 * Math.PI * 30, A = window.GMART; return `<span class="gx-medal${on ? ' is-on' : ''}" aria-hidden="true"><svg viewBox="0 0 72 72"><circle class="gx-medal__track" cx="36" cy="36" r="30"/>${p > 0 ? `<circle class="gx-medal__arc" cx="36" cy="36" r="30" stroke-dasharray="${(C * p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 36 36)"/>` : ''}</svg><span class="gx-medal__disc">${A ? A.icon(ic) : ''}</span></span>`; };
   function journey() {
-    const recent = db.sessions.slice(-4).reverse(), B = badges(), got = B.filter(b => b[4]).length;
-    return `<section class="gm-journey" aria-label="${T('Your activity', 'نشاطك')}">
-      <div class="gm-recent"><b>${T('Recent activity', 'النشاط الأخير')}</b>${recent.length ? `<ul>${recent.map(x => { const g = GAMES.find(y => y.id === x.g); return g ? `<li style="--c:${CATS[g.cat][2]}"><i aria-hidden="true">${CATS[g.cat][3]}</i><span>${L(g.title)}<small>${x.n} ${T('rounds', 'جولات')} · ${ago(x.at)}</small></span><button type="button" class="gm-mini" data-play="${g.id}">${T('Again', 'مجدداً')}</button></li>` : ''; }).join('')}</ul>` : `<p>${T('Nothing yet — pick any game below. Your activity is kept only on this device.', 'لا شيء بعد — اختر أي لعبة أدناه. يُحفظ نشاطك على هذا الجهاز فقط.')}</p>`}</div>
-      <div class="gm-badges"><b>${T('Achievements', 'الإنجازات')} <small>${got}/${B.length} · ${T('for taking part, not for scores', 'للمشاركة لا للنتائج')}</small></b><ul>${B.map(([id, ic, t, d, on]) => `<li class="${on ? 'is-on' : ''}" data-badge="${id}" title="${esc(L(d))}"><i aria-hidden="true">${ic}</i><span>${L(t)}<small>${L(d)}</small></span></li>`).join('')}</ul></div>
+    const recent = db.sessions.slice(-4).reverse(), B = badges(), got = B.filter(b => b[4]).length, A = window.GMART, C = 2 * Math.PI * 26;
+    const next = B.filter(b => !b[4]).sort((a, b) => b[5][0] - a[5][0])[0];
+    return `<section class="gm-journey gx-journey" aria-labelledby="gxJourneyT">
+      <header class="gx-journey__head"><div><p class="gx-jk">${T('Your journey', 'رحلتك')}</p><h2 id="gxJourneyT">${recent.length ? T('Welcome back', 'مرحبًا بعودتك') : T('Your first game is waiting', 'لعبتك الأولى بانتظارك')}</h2>
+        <p class="gx-jsub">${next ? `${T('Closest medal', 'أقرب وسام')}: <b>${L(next[2])}</b> — ${L(next[3]).toLowerCase()} (${next[5][1]})` : T('Every medal earned — wonderful practice!', 'نلت كل الأوسمة — تدريب رائع!')}</p></div>
+        <div class="gx-total" role="img" aria-label="${got} ${T('of', 'من')} ${B.length} ${T('medals earned', 'أوسمة')}"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" class="gx-total__track"/>${got ? `<circle cx="30" cy="30" r="26" class="gx-total__arc" stroke-dasharray="${(C * got / B.length).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 30 30)"/>` : ''}</svg><span><b>${got}</b>/${B.length}<small>${T('medals', 'أوسمة')}</small></span></div></header>
+      <div class="gx-journey__grid">
+      <div class="gm-recent"><h3 class="gx-jh3">${T('Continue playing', 'تابع اللعب')}</h3>${recent.length ? `<ul>${recent.map(x => { const g = GAMES.find(y => y.id === x.g); return g ? `<li><button type="button" class="gx-cont-card" data-play="${g.id}" aria-label="${esc(T('Play again', 'العب مجددًا') + ': ' + L(g.title))}">${A ? A.orb(g.cat) : ''}<span class="gx-cc__t"><b>${L(g.title)}</b><small>${L(CATS[g.cat])} · ${x.n} ${x.n === 1 ? T('round', 'جولة') : T('rounds', 'جولات')} · ${ago(x.at)}</small></span><span class="gx-cc__go" aria-hidden="true">${A ? A.icon('play') : '▶'}</span></button></li>` : ''; }).join('')}</ul>` : `<p class="gx-empty">${T('Nothing yet — pick any game below. Your activity is kept only on this device.', 'لا شيء بعد — اختر أي لعبة أدناه. يُحفظ نشاطك على هذا الجهاز فقط.')}</p>`}</div>
+      <div class="gm-badges"><h3 class="gx-jh3">${T('Medals', 'الأوسمة')} <small>${T('for taking part, never for scores', 'للمشاركة، لا للنتائج')}</small></h3><ul>${B.map(([id, ic, t, d, on, p]) => `<li class="${on ? 'is-on' : ''}" data-badge="${id}">${medal(ic, on, p[0])}<span class="gx-mt"><b>${L(t)}</b><small>${L(d)}</small><em>${on ? T('Earned', 'نلته') : p[1]}</em></span></li>`).join('')}</ul></div>
+      </div>
     </section>`;
   }
   /* v48: the selection is a game hall — a dark stage (in both themes: it is the "screen" the games live in) holding the
