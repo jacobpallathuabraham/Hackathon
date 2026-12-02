@@ -107,7 +107,12 @@ All six scenarios run in `games-studio-v52.e2e.js`.
 | v10 | PASS |
 | a11y | PASS |
 | nav | PASS |
-| learning-studio, ls-back-v48, math-v49, v9, ink-studio, signature | see the "Regression results" section at the end |
+| learning-studio | PASS |
+| ls-back-v48 | PASS |
+| math-v49 | PASS |
+| v9 | PASS |
+| signature (20) | PASS |
+| ink-studio | FAIL. It also failed on the baseline before v52; it fails with "Execution context was destroyed" in the ink page and is unrelated to the games. |
 
 ## Requirement matrix
 
