@@ -1,0 +1,32 @@
+/* ERLY — the gate into (and out of) the Learning Games Studio (v52). See games-gate.js. One coherent transition: an iris
+   in the studio's own colour opens from the point you pressed while the studio's constellation emblem draws itself;
+   the studio then opens out of that same iris. Reduced motion / "still": no gate at all. */
+.gs-gate { position: fixed; inset: 0; z-index: 2147483000; pointer-events: auto; color: #f3f5fc; }
+:root[data-theme="light"] .gs-gate { color: #15233a; }
+.gs-gate__iris { position: absolute; left: var(--x, 50vw); top: var(--y, 42vh); width: var(--d, 260vmax); height: var(--d, 260vmax); margin: calc(var(--d, 260vmax) / -2) 0 0 calc(var(--d, 260vmax) / -2); border-radius: 50%; background: var(--col, #080d1c); transform: scale(0); transition: transform .64s cubic-bezier(.75,0,.2,1); will-change: transform; }
+.gs-gate.is-go .gs-gate__iris { transform: scale(1); }
+.gs-gate__label { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; opacity: 0; transform: translateY(8px); transition: opacity .35s .28s, transform .5s cubic-bezier(.16,1,.3,1) .28s; }
+.gs-gate.is-go .gs-gate__label { opacity: 1; transform: none; }
+.gs-gate__mark { width: 180px; height: auto; overflow: visible; }
+.gs-gate__route { stroke: #49d9e8; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 260; stroke-dashoffset: 260; }
+:root[data-theme="light"] .gs-gate__route { stroke: #087faf; }
+.gs-gate.is-go .gs-gate__route { animation: gsGateDraw .7s cubic-bezier(.4,0,.2,1) .3s forwards; }
+.gs-gate__mark circle { fill: #172238; stroke: #49d9e8; stroke-width: 2.5; transform-box: fill-box; transform-origin: center; transform: scale(0); }
+:root[data-theme="light"] .gs-gate__mark circle { fill: #ffffff; stroke: #087faf; }
+.gs-gate.is-go .gs-gate__mark circle { animation: gsGatePop .4s cubic-bezier(.34,1.56,.64,1) calc(.35s + var(--i) * 60ms) forwards; }
+.gs-gate__k { font: 600 11px "JetBrains Mono", ui-monospace, monospace; letter-spacing: .2em; color: #ffc857; } :root[data-theme="light"] .gs-gate__k { color: #a96b0a; }
+.gs-gate__t { font: 400 clamp(26px, 4vw, 40px)/1 "Fraunces", Georgia, serif; letter-spacing: -.01em; }
+@keyframes gsGateDraw { to { stroke-dashoffset: 0; } } @keyframes gsGatePop { to { transform: scale(1); } }
+/* the paper-coloured halves (leaving the studio / arriving back on the dashboard) carry no label */
+.gs-gate--back .gs-gate__iris { transform: scale(1); } .gs-gate--back.is-open .gs-gate__iris { transform: scale(0); transition-duration: .7s; }
+.gs-gate--back { pointer-events: none; }
+/* arrival inside games.html: present from the first paint, then opens */
+.gs-gate--arrive { display: none; } html.gs-arrive .gs-gate--arrive { display: block; }
+html.gs-arrive .gs-gate--arrive .gs-gate__iris { transform: scale(1); transition: transform .78s cubic-bezier(.65,0,.25,1); }
+html.gs-arrive .gs-gate--arrive .gs-gate__label { opacity: 1; transform: none; }
+html.gs-arrive .gs-gate--arrive .gs-gate__route { stroke-dashoffset: 0; } html.gs-arrive .gs-gate--arrive .gs-gate__mark circle { transform: scale(1); }
+.gs-gate--arrive.is-open .gs-gate__iris { transform: scale(0) !important; } .gs-gate--arrive.is-open .gs-gate__label { opacity: 0 !important; transform: scale(.96) !important; transition: opacity .25s, transform .4s; }
+.gs-gate--arrive.is-open { pointer-events: none; }
+html.gs-arrive .games-page .gs-hero__copy > * { animation-delay: .55s; }
+.gs-gate-pressed { transform: scale(.97); transition: transform .15s; }
+@media (prefers-reduced-motion: reduce) { .gs-gate { display: none !important; } }

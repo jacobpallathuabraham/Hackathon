@@ -30,7 +30,7 @@ const BASE = process.env.ERLY_BASE || 'http://localhost:8765/';
   const p = await mk(); await p.goto(BASE + 'games.html'); await p.waitForTimeout(900);
 
   await t('entering: the hall, its rail and all twelve cards are there, and every card is revealed once scrolled to', async () => {
-    assert.equal(await p.locator('.gm-arena .gm-card').count(), 12);
+    assert.equal(await p.locator('.gm-arena .gm-card').count(), 19); // v52: 12 skill games + 7 subject games
     assert.ok(await p.locator('.gm-arena h2').isVisible());
     await p.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 300) { scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); } });
     await p.waitForFunction(() => [...document.querySelectorAll('.gm-card')].every(c => +getComputedStyle(c).opacity > 0.99), null, { timeout: 4000 }); // all cards visible after scrolling
@@ -73,7 +73,7 @@ const BASE = process.env.ERLY_BASE || 'http://localhost:8765/';
     await p.waitForFunction(() => document.querySelectorAll('.gm-card').length === 2, null, { timeout: 4000 });
     await p.waitForFunction(() => document.activeElement && document.activeElement.dataset.set === 'cat:memory', null, { timeout: 2000 });
     await p.waitForFunction(() => [...document.querySelectorAll('.gm-card')].every(c => +getComputedStyle(c).opacity > 0.99), null, { timeout: 4000 });
-    await p.click('[data-set="cat:all"]'); await p.waitForFunction(() => document.querySelectorAll('.gm-card').length === 12, null, { timeout: 4000 });
+    await p.click('[data-set="cat:all"]'); await p.waitForFunction(() => document.querySelectorAll('.gm-card').length === 19, null, { timeout: 4000 });
     assert.match(p.url(), /games\.html$/);
   });
 

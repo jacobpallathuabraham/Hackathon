@@ -36,7 +36,7 @@
     const stat = (n, of, lab) => `<div class="gx-stat"><b>${n}${of ? `<i>/${of}</i>` : ''}</b><span>${lab}</span></div>`;
     box.innerHTML = `<div class="gx-desk">
       <div class="gx-index">
-        <p class="gx-label"><span>${T('Index', 'الفهرس')}</span><span>${T('10 areas · 12 games', '١٠ مجالات · ١٢ لعبة')}</span></p>
+        <p class="gx-label"><span>${T('Index', 'الفهرس')}</span><span>${T('10 skill areas · + 7 subject games', '١٠ مهارات · + ٧ ألعاب مواد')}</span></p>
         <ol class="gx-rows">${G.map((g, i) => `<li><a class="gx-row gx-c" href="games.html?play=${g[0]}" data-cat="${g[1]}" style="${A.cv(g[1])}"><span class="gx-no">${pad(i + 1)}</span>${A.mark(g[1])}<span class="gx-name"><b>${L(g[3])}</b><small>${L(g[2])}${tried.has(g[0]) ? ` <em>· ${T('played', 'لعبتها')}</em>` : ''}</small></span><span class="gx-arrow" aria-hidden="true">→</span></a></li>`).join('')}</ol>
       </div>
       <aside class="gx-panel" aria-label="${T('Your games', 'ألعابك')}">

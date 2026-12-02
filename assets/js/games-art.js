@@ -10,7 +10,9 @@
   const PAL = {
     reading: ['#985438', '#e7a68d'], vocab: ['#994f59', '#e8a1a9'], memory: ['#725b9a', '#bfabe6'], planning: ['#397949', '#90c79b'],
     attention: ['#876114', '#d4b278'], listening: ['#934f71', '#e2a1bf'], writing: ['#007b76', '#72c9c3'], spatial: ['#27709c', '#84bfe9'],
-    pattern: ['#5365a3', '#a2b5ef'], problem: ['#676f22', '#b5be7f']
+    pattern: ['#5365a3', '#a2b5ef'], problem: ['#676f22', '#b5be7f'],
+    // v52 subjects
+    maths: ['#5365a3', '#a2b5ef'], physics: ['#27709c', '#84bfe9'], chemistry: ['#007b76', '#72c9c3'], biology: ['#397949', '#90c79b'], cs: ['#876114', '#d4b278']
   };
   // 24 × 24 line icons, drawn with currentColor (stroke 1.8, round joins)
   const P = {
@@ -32,6 +34,17 @@
     timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5M12 2.5V6"/>',
     quill: '<path d="M20 4C11 4 6 9.5 5 20"/><path d="M20 4c0 7-4.5 11-10.5 11.5"/><path d="M8.5 15.5 5 20"/>',
     tower: '<path d="M4 20h16"/><rect x="9" y="5" width="6" height="3.2" rx="1"/><rect x="7.5" y="9.6" width="9" height="3.6" rx="1"/><rect x="6" y="14.6" width="12" height="3.8" rx="1"/>',
+    maths: '<path d="M18 4H6l7 8-7 8h12"/>',
+    physics: '<circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/>',
+    chemistry: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/>',
+    biology: '<path d="M12 21c-5-3-8-7-8-11a5 5 0 0 1 8-4 5 5 0 0 1 8 4c0 4-3 8-8 11z"/><path d="M12 6v15"/>',
+    cs: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
+    cube: '<path d="M12 2.8 20 7.2v9.6L12 21.2 4 16.8V7.2z"/><path d="M4 7.2 12 11.6l8-4.4M12 11.6v9.6"/>',
+    atom: '<circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/>',
+    code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
+    star: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    medal: '<circle cx="12" cy="14" r="6"/><path d="M8.5 9.2 6 3h4l2 4 2-4h4l-2.5 6.2"/><path d="M12 11.5v5M10 13.5h4"/>',
     play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>',
     pad: '<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9" fill="currentColor"/><circle cx="17.8" cy="13.8" r=".9" fill="currentColor"/>'
   };

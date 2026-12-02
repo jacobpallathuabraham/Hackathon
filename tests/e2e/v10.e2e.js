@@ -33,11 +33,11 @@ const ORIGIN = new URL(BASE).origin;
   /* ================= Learning Games ================= */
   await p.goto(BASE + 'games.html'); await p.waitForTimeout(700);
   assert.match(await p.textContent('.gm-bound'), /do not test, detect or diagnose/, 'non-diagnostic boundary is stated');
-  assert.equal(await p.locator('.gm-card').count(), 12, 'twelve activities');
-  assert.equal(await p.locator('.gm-cats [role="tab"]').count(), 11, 'all + ten categories');
+  assert.equal(await p.locator('.gm-card').count(), 19, 'nineteen activities (v52: twelve skill games + seven subject games)');
+  assert.equal(await p.locator('.gm-cats [role="tab"]').count(), 16, 'all + five subjects + ten skill categories');
   assert.match(await p.textContent('.gm-hero h1'), /Learning Games/); assert.equal(await p.getAttribute('.gm-hero__dash', 'href'), 'student.html', 'return to dashboard');
   const cats = await p.$$eval('.gm-card', els => [...new Set(els.map(e => e.dataset.g))]);
-  assert.equal(cats.length, 12);
+  assert.equal(cats.length, 19);
   assert.equal(await p.getAttribute('[data-set="sound:false"]', 'aria-checked'), 'true', 'sound is OFF by default');
   if (SHOT) await p.screenshot({ path: SHOT + '/games-hub.png' });
   await p.click('[data-set="length:short"]');

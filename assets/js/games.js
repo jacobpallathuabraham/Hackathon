@@ -23,8 +23,8 @@
 
   /* ---------------- local store ---------------- */
   const KEY = 'erly-games-v1';
-  const DEF = { settings: { level: 'standard', length: 'medium', quality: 'high', sound: false, cat: 'all' }, sessions: [] };
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.settings) return { settings: Object.assign({}, DEF.settings, s.settings), sessions: Array.isArray(s.sessions) ? s.sessions : [] }; } catch (e) { /* blocked: defaults */ } return JSON.parse(JSON.stringify(DEF)); }
+  const DEF = { settings: { level: 'standard', length: 'medium', quality: 'high', sound: false, cat: 'all', subject: 'all', diff: 'all' }, sessions: [], solved: {}, best: {}, daily: {} };
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.settings) return { settings: Object.assign({}, DEF.settings, s.settings), sessions: Array.isArray(s.sessions) ? s.sessions : [], solved: s.solved && typeof s.solved === 'object' ? s.solved : {}, best: s.best && typeof s.best === 'object' ? s.best : {}, daily: s.daily && typeof s.daily === 'object' ? s.daily : {} }; } catch (e) { /* blocked: defaults */ } return JSON.parse(JSON.stringify(DEF)); }
   let db = load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* not persisted */ } };
   const set = (k, v) => { db.settings[k] = v; save(); };
@@ -52,7 +52,9 @@
     writing: ['Writing & creativity', 'الكتابة والإبداع', '#72c9c3', '✍️'],
     spatial: ['Spatial & 3D', 'المكاني وثلاثي الأبعاد', '#84bfe9', '🧊'],
     pattern: ['Pattern recognition', 'التعرّف على الأنماط', '#a2b5ef', '🔷'],
-    problem: ['Problem-solving', 'حل المشكلات', '#b5be7f', '🧩']
+    problem: ['Problem-solving', 'حل المشكلات', '#b5be7f', '🧩'],
+    // v52: the subject games
+    maths: ['Mathematics', 'الرياضيات', '#a2b5ef', '∑'], physics: ['Physics', 'الفيزياء', '#84bfe9', '⚛'], chemistry: ['Chemistry', 'الكيمياء', '#72c9c3', '⚗'], biology: ['Biology', 'الأحياء', '#90c79b', '❦'], cs: ['Computer science', 'علوم الحاسوب', '#d4b278', '⌘']
   };
   // how to play — shown on each game's intro screen
   const HOW = {
@@ -164,7 +166,7 @@
         await ctx.wait(900 + r.digits.length * (ctx.level === 1 ? 650 : 480));
         if (ctx.gone()) return;
         stage.innerHTML = head(T('Type them in order', 'اكتبها بالترتيب'), '') + `<form class="gp-form"><input class="gp-input" inputmode="numeric" autocomplete="off" aria-label="${T('Digits', 'الأرقام')}" maxlength="${r.digits.length + 4}"><button class="gp-btn">${T('Check', 'تحقق')}</button></form>`;
-        const f = stage.querySelector('form'), inp = f.querySelector('input'); inp.focus();
+        const f = stage.querySelector('form'), inp = f.querySelector('input'); inp.focus({ preventScroll: true });
         f.onsubmit = e => {
           e.preventDefault(); const a = inp.value.replace(/\D/g, ''); let right = 0; for (let k = 0; k < r.digits.length; k++) if (a[k] === r.digits[k]) right++;
           const ok = a === r.digits; f.outerHTML = `<p class="gp-explain">${T('It was', 'كانت')} <b>${r.digits.match(/.{1,3}/g).join(' ')}</b>${ok ? '' : ` — ${T('you had', 'كتبت')} ${right}/${r.digits.length} ${T('in the right place', 'في المكان الصحيح')}`}</p>`;
@@ -398,7 +400,7 @@
           stage.insertAdjacentHTML('beforeend', `<p class="gp-explain">${T(`You wrote ${c} sentence${c === 1 ? '' : 's'} and used ${used} of 3 spark words. Every story counts — there’s no right answer here.`, `كتبت ${c} جمل واستخدمت ${used} من ٣ كلمات محفّزة. كل قصة تُحتسب — لا توجد إجابة صحيحة هنا.`)}</p>`);
           ctx.feedback(true); done({ ok: true, part: 1, sentences: c });
         };
-        setTimeout(() => ta.focus(), 50);
+        setTimeout(() => ta.focus({ preventScroll: true }), 50);
       });
     }
   });
@@ -470,6 +472,33 @@
     }
   });
 
+  /* ---------------- v52: the subject games of the Learning Games Studio ----------------
+     Metadata and missions come from gs-meta.js; the game code is loaded only when a game is opened (GSTUDIO.need).
+     A studio game is a series of missions; each resolves { ok, part, concept, learned } and is recorded by its id. */
+  (window.ERLY_STUDIO || []).forEach(m => {
+    GAMES.push(Object.assign({}, m, { studio: true,
+      rounds: lv => (m.missions[lv] || m.missions[2]).map(x => Object.assign({}, x)),
+      prepare() { if (window.GSTUDIO) GSTUDIO.need(m.id).catch(() => {}); },
+      play(stage, r, ctx) {
+        if (!window.GSTUDIO) return Promise.resolve({ skipped: true });
+        if (!GSTUDIO.has || !GSTUDIO.has(m.id)) stage.innerHTML = `<p class="gs-loading" role="status">${T('Loading the game…', 'جارٍ تحميل اللعبة…')}</p>`;
+        return GSTUDIO.need(m.id).then(mod => mod.play(stage, r, ctx)).catch(() => { stage.innerHTML = `<p class="gp-explain">${T('This game could not load. Check your connection and press Skip to try the next mission, or come back later.', 'تعذّر تحميل اللعبة.')}</p>`; return new Promise(() => {}); });
+      } }));
+    HOW[m.id] = m.how;
+  });
+  const MISSIONS = {}; GAMES.filter(g => g.studio).forEach(g => [1, 2, 3].forEach(lv => (g.missions[lv] || []).forEach(x => { MISSIONS[g.id + ':' + x.id] = { g: g.id, lv, m: x }; })));
+  /* progression — derived only from real learning activity:
+       +20 XP for each mission solved for the first time (repeats earn nothing more)
+       +10 XP for each game finished on a given day (once per game per day — playing the same thing again does not farm XP)
+       +15 XP for each new personal best (more missions or rounds fully right than ever before in that game and level) */
+  const LEVELS = [[0, ['Newcomer', 'مبتدئ']], [60, ['Explorer', 'مستكشف']], [160, ['Apprentice', 'متدرّب']], [320, ['Investigator', 'باحث']], [520, ['Builder', 'بنّاء']], [800, ['Strategist', 'مخطِّط']], [1150, ['Master', 'متمكّن']]];
+  function xpTotal() { const days = new Set(db.sessions.filter(x => !x.stopped && x.n).map(x => x.g + '|' + new Date(x.at).toDateString())); return Object.keys(db.solved).length * 20 + days.size * 10 + Object.values(db.best).reduce((a, b) => a + (b.pb || 0), 0) * 15; }
+  function levelOf(xp) { let i = 0; while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1][0]) i++; const next = LEVELS[i + 1]; return { i, name: L(LEVELS[i][1]), xp, from: LEVELS[i][0], to: next ? next[0] : null, nextName: next ? L(next[1]) : null }; }
+  const solvedIn = id => Object.keys(db.solved).filter(k => k.startsWith(id + ':')).length;
+  const missionTotal = id => { const g = GAMES.find(x => x.id === id); return g && g.studio ? [1, 2, 3].reduce((a, lv) => a + (g.missions[lv] || []).length, 0) : 0; };
+  // today's challenge: the same for everyone on a given day, rotating through the subject games and their unsolved missions
+  function daily() { const d = new Date(), key = d.toISOString().slice(0, 10), studio = GAMES.filter(g => g.studio), n = Math.floor(d.getTime() / 864e5), g = studio[n % studio.length]; const lv = LV[db.settings.level] || 2, list = g.missions[lv] || g.missions[2]; const m = list.find(x => !db.solved[g.id + ':' + x.id]) || list[n % list.length]; return { key, g, m, done: !!db.daily[key] }; }
+
   /* ---------------- hub UI ---------------- */
   const app = document.getElementById('gamesApp'); if (!app) return;
   const ART = {
@@ -494,7 +523,9 @@
   // achievements reward taking part only — never accuracy, speed or rank
   function badges() {
     const S = db.sessions, cats = new Set(S.map(x => (GAMES.find(g => g.id === x.g) || {}).cat).filter(Boolean)), days = new Set(S.map(x => new Date(x.at).toDateString())).size, mins = S.reduce((a, x) => a + (x.mins || 1), 0);
-    const nC = Object.keys(CATS).length, pr = (v, of) => [Math.min(1, v / of), `${Math.min(v, of)} / ${of}`];
+    const studioLv = id => { const g = GAMES.find(x => x.id === id); return g ? Math.max(...[1, 2, 3].map(lv => { const L0 = g.missions[lv] || []; return L0.length ? L0.filter(x => db.solved[id + ':' + x.id]).length / L0.length : 0; })) : 0; };
+    const sci = () => ['physics', 'chemistry', 'biology'].filter(sb => Object.keys(db.solved).some(k => (GAMES.find(g => g.id === k.split(':')[0]) || {}).subject === sb)).length, retried = () => db.sessions.reduce((a, x) => a + (x.retried || 0), 0);
+    const nC = Object.keys(CATS).filter(k => !['maths', 'physics', 'chemistry', 'biology', 'cs'].includes(k)).length, pr = (v, of) => [Math.min(1, v / of), `${Math.min(v, of)} / ${of}`];
     // [id, icon, title, description, earned, [progress 0–1, progress text]] — icons are GMART line art (v50)
     return [
       ['first', 'sprout', ['First step', 'الخطوة الأولى'], ['Played your first game', 'لعبت أول لعبة'], S.length >= 1, pr(S.length, 1)],
@@ -504,6 +535,13 @@
       ['ten', 'timer', ['Twenty minutes', 'عشرون دقيقة'], ['20 minutes of practice in total', '٢٠ دقيقة تدريب إجمالاً'], mins >= 20, pr(Math.round(mins), 20)],
       ['writer', 'quill', ['Storyteller', 'الراوي'], ['Finished a Story Spark', 'أنهيت شرارة القصة'], S.some(x => x.g === 'spark'), pr(S.some(x => x.g === 'spark') ? 1 : 0, 1)],
       ['solver', 'tower', ['Tower builder', 'باني الأبراج'], ['Moved a whole tower in Tower Shift', 'نقلت برجاً كاملاً'], S.some(x => x.g === 'hanoi'), pr(S.some(x => x.g === 'hanoi') ? 1 : 0, 1)]
+      ,['architect', 'cube', ['Geometry architect', 'مهندس الهندسة'], ['Solved every Geometry Forge mission at one level', 'حللت كل مهمات مصنع الهندسة في مستوى'], studioLv('geo') >= 1, [studioLv('geo'), `${Math.round(studioLv('geo') * 100)} %`]],
+      ['scientist', 'atom', ['Scientific thinker', 'مفكر علمي'], ['Solved a mission in physics, chemistry and biology', 'حللت مهمة في الفيزياء والكيمياء والأحياء'], sci() >= 3, pr(sci(), 3)],
+      ['coder', 'code', ['Algorithm thinker', 'مفكر خوارزمي'], ['Solved a maze with a condition (If blocked…)', 'حللت متاهة بشرط'], !!db.solved['algo:c1'], pr(db.solved['algo:c1'] ? 1 : 0, 1)],
+      ['persist', 'repeat', ['Persistence award', 'جائزة المثابرة'], ['Solved 5 missions after a first attempt that did not work', 'حللت ٥ مهمات بعد محاولة لم تنجح'], retried() >= 5, pr(retried(), 5)],
+      ['improver', 'star', ['Personal best', 'رقم شخصي'], ['Beat your own best in any game', 'تفوقت على أفضل نتيجة لك'], Object.values(db.best).some(b => b.pb > 0), pr(Object.values(db.best).some(b => b.pb > 0) ? 1 : 0, 1)],
+      ['daily', 'sun', ['Daily discoverer', 'مكتشف اليوم'], ['Completed a daily challenge', 'أكملت تحدي اليوم'], Object.keys(db.daily).length > 0, pr(Object.keys(db.daily).length ? 1 : 0, 1)],
+      ['master', 'medal', ['Master problem solver', 'حلّال المشكلات'], ['Solved 30 missions across the studio', 'حللت ٣٠ مهمة'], Object.keys(db.solved).length >= 30, pr(Object.keys(db.solved).length, 30)]
     ];
   }
   /* v50: "Your journey" — a stage in the hall's own palette: the games to continue (each with its world orb) and the
@@ -525,35 +563,86 @@
   /* v48: the selection is a game hall — a dark stage (in both themes: it is the "screen" the games live in) holding the
      settings, the category rail and the cards. render(o): o.quiet re-renders in place without replaying the entrance (after
      a game, to refresh "Played n×"); o.swap is a category change (the new cards rise in). */
+  // v52: artwork for the subject games — each shows what you actually do in it
+  Object.assign(ART, {
+    func: '<svg viewBox="0 0 120 80"><path d="M10 66H112M14 72V8" class="ga-axis"/><path d="M14 60 C40 58 52 18 70 20 S98 52 112 44" class="ga-path"/><g class="ga-float"><path d="M40 44l2.4 5 5.4.6-4 3.7 1.1 5.3-4.9-2.7-4.8 2.7 1-5.3-4-3.7 5.4-.6z" class="ga-gold"/><path d="M90 40l2 4 4.4.5-3.2 3 .9 4.3-4-2.2-3.9 2.2.9-4.3-3.3-3 4.4-.5z" class="ga-gold"/></g><circle cx="70" cy="20" r="6" class="ga-b"/></svg>',
+    grav: '<svg viewBox="0 0 120 80"><path d="M6 66H114" class="ga-axis"/><path d="M16 66 Q56 -6 98 66" class="ga-path"/><g class="ga-float"><circle cx="57" cy="30" r="6" class="ga-b"/><path d="M57 30h16M57 30v-10" class="ga-vec"/></g><path d="M96 66V48l12 4-12 4" class="ga-gold"/><path d="M8 66l14-10" class="ga-axis"/></svg>',
+    chance: '<svg viewBox="0 0 120 80"><g class="ga-spin" style="transform-origin:34px 34px"><rect x="18" y="18" width="32" height="32" rx="7"/><circle cx="27" cy="27" r="3" class="ga-dot"/><circle cx="41" cy="41" r="3" class="ga-dot"/><circle cx="34" cy="34" r="3" class="ga-dot"/></g><path d="M62 60h48" class="ga-axis"/><g class="ga-bars"><rect x="64" y="44" width="7" height="16"/><rect x="74" y="34" width="7" height="26"/><rect x="84" y="24" width="7" height="36" class="ga-b"/><rect x="94" y="36" width="7" height="24"/><rect x="104" y="48" width="6" height="12"/></g><path d="M62 26 C80 46 96 28 112 31" class="ga-gold-l"/></svg>',
+    mol: '<svg viewBox="0 0 120 80"><g class="ga-spin" style="transform-origin:60px 42px"><path d="M60 42 32 56M60 42 88 56M60 42V14" class="ga-bond"/><circle cx="60" cy="42" r="13" class="ga-b"/><circle cx="32" cy="56" r="8"/><circle cx="88" cy="56" r="8"/><circle cx="60" cy="14" r="8"/></g></svg>',
+    eco: '<svg viewBox="0 0 120 80"><path d="M8 62c14-6 24-6 36 0s26 6 40 0 20-4 28 0" class="ga-path"/><g class="ga-float"><ellipse cx="38" cy="50" rx="7" ry="5"/><circle cx="44" cy="46" r="3.5"/><ellipse cx="80" cy="44" rx="9" ry="6" class="ga-b"/><circle cx="88" cy="39" r="4" class="ga-b"/></g><path d="M18 60v-8m-3 3 3-3 3 3M104 58v-9m-3 3 3-3 3 3" class="ga-leaf"/><path d="M10 20 C30 8 40 32 60 20 S90 8 110 18" class="ga-gold-l"/></svg>',
+    algo: '<svg viewBox="0 0 120 80"><g class="ga-grid">' + Array.from({ length: 15 }, (_, i) => `<rect x="${12 + (i % 5) * 20}" y="${10 + Math.floor(i / 5) * 20}" width="18" height="18" rx="3"/>`).join('') + '</g><path d="M21 19H81V59H101" class="ga-path"/><g class="ga-float"><rect x="93" y="51" width="16" height="16" rx="4" class="ga-b"/></g><circle cx="21" cy="19" r="5" class="ga-gold"/></svg>',
+    geo: '<svg viewBox="0 0 120 80"><g class="ga-spin" style="transform-origin:46px 40px"><path d="M46 14 68 26v26L46 64 24 52V26z" class="ga-b"/><path d="M46 14 68 26 46 38 24 26z"/><path d="M46 38v26" class="ga-bond"/></g><g class="ga-stack"><rect x="80" y="20" width="12" height="12"/><rect x="92" y="32" width="12" height="12" class="ga-b"/><rect x="80" y="32" width="12" height="12"/><rect x="80" y="44" width="12" height="12"/><rect x="68" y="32" width="12" height="12"/></g></svg>'
+  });
+  /* v52: the catalogue. A game's challenge rating (★ to ★★★) says how much it asks of you at Standard; every game also
+     has the Gentle / Standard / Stretch setting. Views: all, recommended for you, new, continue, completed. */
+  const RATE = { words: 1, order: 2, sequence: 1, chunk: 2, plan: 2, switch: 1, rotate: 3, listen: 1, comprehend: 2, spark: 1, pattern: 2, hanoi: 3, func: 2, grav: 3, chance: 2, mol: 2, eco: 1, algo: 2, geo: 3 };
+  const SUBJ = ['maths', 'physics', 'chemistry', 'biology', 'cs'];
+  let query = '';
+  const recentIds = () => { const seen = []; for (let k = db.sessions.length - 1; k >= 0; k--) { const g = db.sessions[k].g; if (!seen.includes(g)) seen.push(g); } return seen; };
+  const completed = g => g.studio ? (() => { const L0 = g.missions[LV[db.settings.level] || 2] || []; return L0.length > 0 && L0.every(x => db.solved[g.id + ':' + x.id]); })() : db.sessions.some(x => x.g === g.id && !x.stopped && x.n >= (ROUNDS[x.level === 'gentle' ? 'short' : 'short'] || 5));
+  function recommended() { const played = new Set(db.sessions.map(x => x.g)), cats = new Set(db.sessions.map(x => (GAMES.find(g => g.id === x.g) || {}).cat)); if (!played.size) return ['func', 'eco', 'algo', 'chance', 'comprehend', 'pattern'];
+    const fresh = GAMES.filter(g => !played.has(g.id)), near = fresh.filter(g => cats.has(g.cat) || (g.studio && [...cats].some(c => SUBJ.includes(c)))), unfinished = GAMES.filter(g => g.studio && played.has(g.id) && !completed(g));
+    return [...new Set([...unfinished, ...near, ...fresh].map(g => g.id))].slice(0, 6); }
+  function filtered() { const S = db.settings, v = S.view || 'all', rec = recommended(), recent = recentIds();
+    let list = GAMES.filter(g => (S.cat === 'all' || g.cat === S.cat) && (S.diff === 'all' || !S.diff || String(RATE[g.id]) === String(S.diff)));
+    if (query) list = list.filter(g => [L(g.title), L(g.blurb), L(CATS[g.cat]), ...(g.goals || []).map(L)].join(' ').toLowerCase().includes(query));
+    list = list.slice().sort((a, b) => (b.studio ? 1 : 0) - (a.studio ? 1 : 0)); // the subject games lead the catalogue
+    if (v === 'rec') list = list.filter(g => rec.includes(g.id)).sort((a, b) => rec.indexOf(a.id) - rec.indexOf(b.id));
+    if (v === 'new') list = list.filter(g => g.isNew && !db.sessions.some(x => x.g === g.id));
+    if (v === 'continue') list = list.filter(g => recent.includes(g.id)).sort((a, b) => recent.indexOf(a.id) - recent.indexOf(b.id));
+    if (v === 'done') list = list.filter(completed);
+    return list; }
+  const stars = n => `<span class="gs-rate" aria-label="${T('Challenge', 'التحدي')} ${n} / 3">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
+  function cardsHTML(list) {
+    if (!list.length) return `<div class="gs-none"><p>${T('No games match these filters.', 'لا ألعاب تطابق هذه المرشحات.')}</p><button type="button" class="gs-btn" data-clearf>${T('Clear filters', 'امسح المرشحات')}</button></div>`;
+    return `<div class="gm-grid">${list.map((g, i) => { const st = stats(g.id), tot = missionTotal(g.id), sv = solvedIn(g.id); return `<article class="gm-card${g.studio ? ' gm-card--studio' : ''}" style="--c:${CATS[g.cat][2]};--i:${i}" data-g="${g.id}">
+          <div class="gm-art" aria-hidden="true">${ART[g.id]}${g.isNew && !st.n ? `<span class="gs-new">${T('New', 'جديد')}</span>` : ''}</div>
+          <div class="gm-card__body">
+            <span class="gm-cat"><i aria-hidden="true">${CATS[g.cat][3]}</i> ${L(CATS[g.cat])}</span>
+            <h3>${L(g.title)}</h3><p>${L(g.blurb)}</p>
+            <span class="gm-meta"><span>~${g.mins} min</span>${stars(RATE[g.id] || 2)}${g.studio ? `<span class="gs-mprog">${sv}/${tot} ${T('missions', 'مهمات')}</span>` : ''}${st.n ? `<span class="gm-meta__played">${T('Played', 'لُعبت')} ${st.n}×</span>` : `<span class="gm-meta__new">${T('New to you', 'جديدة عليك')}</span>`}</span>
+            ${g.studio && sv ? `<i class="gs-meter gs-meter--card" style="--p:${Math.round(sv / tot * 100)}%" aria-hidden="true"></i>` : ''}
+            <div class="gm-foot"><button type="button" class="gm-play" data-play="${g.id}" aria-label="${esc(T('Play', 'العب') + ' ' + L(g.title))}">${T('Play', 'العب')} <span aria-hidden="true">→</span></button>${spark(st.acc)}</div>
+          </div>
+        </article>`; }).join('')}</div>`; }
+  function deck() {
+    const dy = daily(), xp = xpTotal(), lv = levelOf(xp), pct = lv.to ? Math.round((xp - lv.from) / (lv.to - lv.from) * 100) : 100, B = badges(), got = B.filter(b => b[4]).length, solved = Object.keys(db.solved).length, all = Object.keys(MISSIONS).length;
+    const last = recentIds()[0], lg = last && GAMES.find(g => g.id === last), pick = lg || GAMES.find(g => g.id === recommended()[0]);
+    return `<section class="gs-deck" aria-label="${T('Today in the studio', 'اليوم في الاستوديو')}">
+      <article class="gs-dk gs-dk--daily" style="--c:${CATS[dy.g.cat][2]}"><div class="gs-dk__art" aria-hidden="true">${ART[dy.g.id]}</div><div class="gs-dk__b"><p class="gs-dk__k">${T('Today’s challenge', 'تحدي اليوم')} · ${L(CATS[dy.g.cat])}</p><h3>${L(dy.g.title)}</h3><p>${esc(dy.m.prompt)}</p>
+        ${dy.done ? `<p class="gs-dk__done">✓ ${T('Completed today — a new one tomorrow.', 'أُنجز اليوم — تحدٍّ جديد غدًا.')}</p>` : ''}<button type="button" class="gs-btn gs-btn--primary" data-daily="${dy.g.id}:${dy.m.id}">${dy.done ? T('Play it again', 'العبه مجددًا') : T('Start the challenge', 'ابدأ التحدي')} <span aria-hidden="true">→</span></button></div></article>
+      <article class="gs-dk gs-dk--lv"><p class="gs-dk__k">${T('Your level', 'مستواك')}</p><h3>${esc(lv.name)}</h3><i class="gs-meter" style="--p:${pct}%" aria-hidden="true"></i><p class="gs-dk__s">${lv.to ? `${xp} / ${lv.to} XP · ${T('next', 'التالي')}: ${esc(lv.nextName)}` : `${xp} XP · ${T('top level', 'أعلى مستوى')}`}</p>
+        <dl><div><dt>${T('Missions solved', 'مهمات محلولة')}</dt><dd>${solved}<i>/${all}</i></dd></div><div><dt>${T('Medals', 'أوسمة')}</dt><dd>${got}<i>/${B.length}</i></dd></div><div><dt>${T('Games tried', 'ألعاب')}</dt><dd>${new Set(db.sessions.map(x => x.g)).size}<i>/${GAMES.length}</i></dd></div></dl>
+        <p class="gs-dk__note">${T('XP comes from solving missions for the first time, finishing games and beating your own best — never from repeating the same thing.', 'تأتي النقاط من حل المهمات لأول مرة وإنهاء الألعاب وتجاوز أفضل نتائجك.')}</p></article>
+      ${pick ? `<article class="gs-dk gs-dk--cont" style="--c:${CATS[pick.cat][2]}"><p class="gs-dk__k">${lg ? T('Continue playing', 'تابع اللعب') : T('A good place to start', 'بداية جيدة')}</p><div class="gs-dk__art" aria-hidden="true">${ART[pick.id]}</div><h3>${L(pick.title)}</h3>${pick.studio ? `<p class="gs-dk__s">${solvedIn(pick.id)} / ${missionTotal(pick.id)} ${T('missions solved', 'مهمات محلولة')}</p>` : ''}<button type="button" class="gs-btn" data-play="${pick.id}">${T('Play', 'العب')} <span aria-hidden="true">→</span></button></article>` : ''}
+    </section>`; }
   function render(o) {
     o = o || {};
-    const S = db.settings, FX = window.GMFX;
-    const list = GAMES.filter(g => S.cat === 'all' || g.cat === S.cat);
+    const S = db.settings, FX = window.GMFX, list = filtered(), v = S.view || 'all';
     const catName = S.cat === 'all' ? T('All games', 'كل الألعاب') : L(CATS[S.cat]);
-    app.innerHTML = journey() + `
-      <section class="gm-arena" aria-labelledby="gmArenaT">
+    const tab = k => { const n = k === 'all' ? GAMES.length : GAMES.filter(g => g.cat === k).length; return `<button type="button" role="tab" aria-selected="${S.cat === k}" data-set="cat:${k}" style="--c:${CATS[k] ? CATS[k][2] : '#8b9cff'}">${CATS[k] ? `<i aria-hidden="true">${CATS[k][3]}</i>` : ''}${k === 'all' ? T('All', 'الكل') : L(CATS[k])} <small>${n}</small></button>`; };
+    app.innerHTML = deck() + `
+      <section class="gm-arena" id="gsCatalog" aria-labelledby="gmArenaT">
         <div class="gm-arena__sky" aria-hidden="true"></div>
-        <header class="gm-arena__head"><div><p class="gm-arena__k">${T('The game hall', 'قاعة الألعاب')}</p><h2 id="gmArenaT">${T('Choose a game', 'اختر لعبة')}</h2></div><p class="gm-arena__count" aria-live="polite"><b>${list.length}</b> ${list.length === 1 ? T('game', 'لعبة') : T('games', 'ألعاب')} · ${esc(catName)}</p></header>
+        <header class="gm-arena__head"><div><p class="gm-arena__k">${T('The catalogue', 'الفهرس')}</p><h2 id="gmArenaT">${T('Choose a game', 'اختر لعبة')}</h2></div><p class="gm-arena__count" aria-live="polite"><b>${list.length}</b> ${list.length === 1 ? T('game', 'لعبة') : T('games', 'ألعاب')} · ${esc(catName)}</p></header>
+        <div class="gs-find"><label class="gs-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="sr-only">${T('Search games', 'ابحث عن لعبة')}</span><input type="search" data-search placeholder="${esc(T('Search: graphs, molecules, loops, memory…', 'ابحث…'))}" value="${esc(query)}" autocomplete="off"></label>
+          <div class="gs-views" role="radiogroup" aria-label="${T('Show', 'اعرض')}">${[['all', 'All', 'الكل'], ['rec', 'Recommended', 'مقترحة'], ['new', 'New', 'جديدة'], ['continue', 'Continue', 'تابع'], ['done', 'Completed', 'مكتملة']].map(([k, en, ar]) => `<button type="button" role="radio" aria-checked="${v === k}" data-set="view:${k}">${T(en, ar)}</button>`).join('')}</div>
+          <div class="gs-views gs-views--diff" role="radiogroup" aria-label="${T('Challenge rating', 'مستوى التحدي')}">${[['all', T('Any challenge', 'أي تحدٍّ')], ['1', '★'], ['2', '★★'], ['3', '★★★']].map(([k, l]) => `<button type="button" role="radio" aria-checked="${String(S.diff || 'all') === k}" data-set="diff:${k}" ${k !== 'all' ? `aria-label="${T('Challenge', 'التحدي')} ${k} / 3"` : ''}>${l}</button>`).join('')}</div></div>
+        <div class="gm-cats"><div role="tablist" aria-label="${T('Subjects and skills', 'المواد والمهارات')}" class="gm-cats__rail">${tab('all')}<span class="gs-sep" aria-hidden="true">${T('Subjects', 'المواد')}</span>${SUBJ.map(tab).join('')}<span class="gs-sep" aria-hidden="true">${T('Skills', 'المهارات')}</span>${Object.keys(CATS).filter(k => !SUBJ.includes(k)).map(tab).join('')}</div><button type="button" class="gs-btn gs-btn--ghost gm-progbtn" data-prog>${T('My progress', 'تقدّمي')}</button></div>
         <section class="gm-set" aria-label="${T('Game settings', 'إعدادات الألعاب')}">
           <div><b>${T('Difficulty', 'الصعوبة')}</b>${seg('level', [['gentle', 'Gentle', 'هادئ'], ['standard', 'Standard', 'عادي'], ['stretch', 'Stretch', 'تحدٍّ']])}</div>
           <div><b>${T('Length', 'المدة')}</b>${seg('length', [['short', '5 rounds', '٥ جولات'], ['medium', '8 rounds', '٨ جولات'], ['long', '12 rounds', '١٢ جولة']])}</div>
           <div><b>${T('Graphics', 'الرسوميات')}</b>${seg('quality', [['high', 'High quality', 'جودة عالية'], ['low', 'Low-performance', 'أداء منخفض']])}</div>
           <div><b>${T('Sound', 'الصوت')}</b>${seg('sound', [[false, 'Off', 'إيقاف'], [true, 'On', 'تشغيل']])}</div>
         </section>
-        <div class="gm-cats"><div role="tablist" aria-label="${T('Categories', 'الفئات')}" class="gm-cats__rail">${[['all', 'All', 'الكل']].concat(Object.keys(CATS).map(k => [k, CATS[k][0], CATS[k][1]])).map(([k, en, ar]) => { const n = k === 'all' ? GAMES.length : GAMES.filter(g => g.cat === k).length; return `<button type="button" role="tab" aria-selected="${S.cat === k}" data-set="cat:${k}" style="--c:${CATS[k] ? CATS[k][2] : '#8b9cff'}">${CATS[k] ? `<i aria-hidden="true">${CATS[k][3]}</i>` : ''}${T(en, ar)}<small aria-label="${n} ${T('games', 'ألعاب')}">${n}</small></button>`; }).join('')}</div><button type="button" class="gm-progbtn" data-prog>${T('My progress', 'تقدّمي')}</button></div>
-        <div class="gm-grid">${list.map((g, i) => { const st = stats(g.id); return `<article class="gm-card" style="--c:${CATS[g.cat][2]};--i:${i}" data-g="${g.id}">
-          <div class="gm-art" aria-hidden="true">${ART[g.id]}</div>
-          <div class="gm-card__body">
-            <span class="gm-cat"><i aria-hidden="true">${CATS[g.cat][3]}</i> ${L(CATS[g.cat])}</span>
-            <h3>${L(g.title)}</h3><p>${L(g.blurb)}</p>
-            <span class="gm-meta"><span>~${g.mins} min</span><span>${T('Difficulty', 'الصعوبة')}: ${L(LVNAME[db.settings.level] || LVNAME.standard)}</span>${st.n ? `<span class="gm-meta__played">${T('Played', 'لُعبت')} ${st.n}×</span>` : `<span class="gm-meta__new">${T('New to you', 'جديدة عليك')}</span>`}</span>
-            <div class="gm-foot"><button type="button" class="gm-play" data-play="${g.id}" aria-label="${esc(T('Play', 'العب') + ' ' + L(g.title))}">${T('Play', 'العب')} <span aria-hidden="true">→</span></button>${spark(st.acc)}</div>
-          </div>
-        </article>`; }).join('')}</div>
-      </section>`;
+        <div class="gs-results">${cardsHTML(list)}</div>
+      </section>` + journey();
     const grid = app.querySelector('.gm-grid');
-    if (FX) { if (o.quiet) FX.settle(grid); else FX.reveal(grid); }
+    if (FX && grid) { if (o.quiet) FX.settle(grid); else FX.reveal(grid); }
   }
+  // the search filters as you type, refreshing only the results (the field keeps focus)
+  function refreshResults() { const box = app.querySelector('.gs-results'); if (!box) return; const list = filtered(); box.innerHTML = cardsHTML(list); const c = app.querySelector('.gm-arena__count b'); if (c) c.textContent = list.length; const grid = box.querySelector('.gm-grid'); if (grid && window.GMFX) GMFX.settle(grid); }
+  app.addEventListener('input', e => { const s = e.target.closest('[data-search]'); if (s) { query = s.value.trim().toLowerCase(); refreshResults(); } });
   let swapping = false;
   app.addEventListener('click', e => {
     const s = e.target.closest('[data-set]');
@@ -562,7 +651,9 @@
       if (k === 'cat') { if (swapping || db.settings.cat === val) return; swapping = true; set(k, val); const go = () => { render({ swap: true }); swapping = false; const t = app.querySelector(`[data-set="cat:${val}"]`); if (t) t.focus({ preventScroll: true }); }; (window.GMFX ? GMFX.swapOut(app.querySelector('.gm-grid')) : Promise.resolve()).then(go); return; }
       set(k, val); render({ quiet: true }); const t = app.querySelector(`[data-set="${s.dataset.set}"]`); if (t) t.focus({ preventScroll: true }); if (k === 'sound' && v === 'true') tone(660, 120); return;
     }
-    const p = e.target.closest('[data-play]'); if (p) return play(GAMES.find(g => g.id === p.dataset.play), { from: p.closest('.gm-card'), history: 'push' });
+    const dl = e.target.closest('[data-daily]'); if (dl) { const [gid, mid] = dl.dataset.daily.split(':'); return play(GAMES.find(g => g.id === gid), { from: dl.closest('.gs-dk'), history: 'push', mission: mid }); }
+    if (e.target.closest('[data-clearf]')) { query = ''; ['cat', 'view', 'diff'].forEach(k => set(k, 'all')); render({ quiet: true }); const f = app.querySelector('[data-search]'); if (f) f.focus({ preventScroll: true }); return; }
+    const p = e.target.closest('[data-play]'); if (p) return play(GAMES.find(g => g.id === p.dataset.play), { from: p.closest('.gm-card') || p.closest('.gs-dk'), history: 'push' });
     if (e.target.closest('[data-prog]')) return progress();
   });
   if (window.GMFX) GMFX.tilt(app);
@@ -582,7 +673,8 @@
     if (o.history === 'push') { try { history.pushState(Object.assign({}, history.state || {}, { gm: game.id }), '', gameURL(game.id)); } catch (e) { /* file:// */ } }
     const viaPush = o.history === 'push' || !!o.viaPush;
     const n = ROUNDS[db.settings.length] || 8, level = LV[db.settings.level] || 2;
-    const rounds = game.rounds(level, n);
+    let rounds = game.rounds(level, n);
+    if (o.mission) { const k = rounds.findIndex(x => x.id === o.mission); if (k > 0) rounds = rounds.slice(k).concat(rounds.slice(0, k)); }
     const dlg = document.createElement('div');
     dlg.className = 'gm-player'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', L(game.title)); dlg.style.setProperty('--c', CATS[game.cat][2]);
     dlg.innerHTML = `<div class="gm-scrim" aria-hidden="true"></div><div class="gm-p__box">
@@ -603,9 +695,10 @@
       paused: () => paused, gone: () => dead || !!skipR && skipR.used,
       wait: ms => new Promise(res => { let left = ms, last = performance.now(); const tick = () => { if (dead) return res(); const now = performance.now(); if (!paused) left -= now - last; last = now; if (left <= 0) res(); else setTimeout(tick, 30); }; tick(); }),
       feedback(ok) { fb.textContent = ok ? T('✓ Nice work', '✓ أحسنت') : T('Not this time — that’s how practice works', 'ليس هذه المرة — هكذا يكون التدريب'); fb.className = 'gm-p__fb is-' + (ok ? 'ok' : 'no'); },
-      cleanup(f) { cleanups.push(f); }
+      cleanup(f) { cleanups.push(f); },
+      sound: f => tone(f, 90)
     };
-    function setPause(v) { paused = v; dlg.querySelector('.gm-p__pause').hidden = !v; dlg.classList.toggle('is-paused', v); dlg.querySelector('[data-c="pause"]').textContent = v ? T('Resume', 'استئناف') : T('Pause', 'إيقاف مؤقت'); if (v && window.speechSynthesis) speechSynthesis.cancel(); if (!v) dlg.querySelector('[data-c="pause"]').focus(); else dlg.querySelector('[data-c="resume"]').focus(); }
+    function setPause(v) { paused = v; dlg.querySelector('.gm-p__pause').hidden = !v; dlg.classList.toggle('is-paused', v); dlg.querySelector('[data-c="pause"]').textContent = v ? T('Resume', 'استئناف') : T('Pause', 'إيقاف مؤقت'); if (v && window.speechSynthesis) speechSynthesis.cancel(); if (!v) dlg.querySelector('[data-c="pause"]').focus({ preventScroll: true }); else dlg.querySelector('[data-c="resume"]').focus({ preventScroll: true }); }
     dlg.addEventListener('click', e => {
       const c = e.target.closest('[data-c]'); if (!c) return;
       const k = c.dataset.c;
@@ -613,6 +706,7 @@
       if (k === 'resume') setPause(false);
       if (k === 'skip' && skipR && !skipR.used) { skipR.used = true; skipR.res({ skipped: true }); }
       if (k === 'stop') finish(true);
+      if (k === 'nextlv') { set('level', c.dataset.lv); close({ instant: true }); play(game, { history: 'none', viaPush, instant: true }); return; }
       if (k === 'again') { close({ instant: true }); play(game, { history: 'none', viaPush, instant: true }); }
       if (k === 'close' || k === 'back') goBack();
       if (k === 'other') { const pool = GAMES.filter(g => g.id !== game.id), tried = new Set(db.sessions.map(x => x.g)), fresh = pool.filter(g => !tried.has(g.id)), next = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length ? fresh : pool).length)]; close({ instant: true }); if (viaPush) { try { history.replaceState(Object.assign({}, history.state || {}, { gm: next.id }), '', gameURL(next.id)); } catch (e) { /* none */ } } play(next, { history: 'none', viaPush, instant: true }); }
@@ -639,7 +733,7 @@
     async function loop() {
       await intro(); if (dead) return; cleanups = [];
       while (idx < rounds.length && !dead) {
-        dlg.querySelector('.gm-p__round').textContent = `${T('Round', 'الجولة')} ${idx + 1} / ${rounds.length}`;
+        dlg.querySelector('.gm-p__round').textContent = `${game.studio ? T('Mission', 'المهمة') : T('Round', 'الجولة')} ${idx + 1} / ${rounds.length}`;
         dlg.querySelector('.gm-p__bar i').style.width = (idx / rounds.length * 100) + '%';
         fb.textContent = ''; fb.className = 'gm-p__fb'; stage.onclick = null; cleanups.forEach(f => { try { f(); } catch (e) { /* ok */ } }); cleanups = [];
         stage.classList.remove('is-in'); void stage.offsetWidth; stage.classList.add('is-in');
@@ -647,7 +741,7 @@
         const started = performance.now(); live = { id: game.id, round: rounds[idx], idx };
         const r = await Promise.race([game.play(stage, rounds[idx], ctx), skip]);
         if (dead) return;
-        results.push(Object.assign({ ms: Math.round(performance.now() - started) }, r));
+        results.push(Object.assign({ ms: Math.round(performance.now() - started), mid: rounds[idx] && rounds[idx].id }, r));
         skipR.used = true;
         idx++;
         if (!r.skipped) await ctx.wait(still() ? 900 : 1300);
@@ -659,9 +753,9 @@
         dlg.querySelector('.gm-p__round').textContent = T('How to play', 'طريقة اللعب');
         stage.innerHTML = `<div class="gm-intro"><div class="gm-intro__art" aria-hidden="true">${ART[game.id]}</div><h3>${L(game.title)}</h3><p>${L(game.blurb)}</p>
           <ol>${(HOW[game.id] || []).map(h => `<li>${L(h)}</li>`).join('')}</ol>
-          <p class="gm-intro__meta">~${game.mins} min · ${rounds.length} ${T('rounds', 'جولات')} · ${L(LVNAME[db.settings.level] || LVNAME.standard)} · ${T('pause, skip or stop any time', 'أوقف أو تخطَّ أو أنهِ متى شئت')}</p>
+          <p class="gm-intro__meta">~${game.mins} min · ${rounds.length} ${game.studio ? T('missions', 'مهمات') : T('rounds', 'جولات')} · ${L(LVNAME[db.settings.level] || LVNAME.standard)} · ${T('pause, skip or stop any time', 'أوقف أو تخطَّ أو أنهِ متى شئت')}</p>
           <div class="gp-row gp-row--c"><button type="button" class="gp-btn" data-start>${T('Start', 'ابدأ')} <span aria-hidden="true">→</span></button></div></div>`;
-        const b = stage.querySelector('[data-start]'); b.onclick = () => res(); setTimeout(() => b.focus(), 60);
+        const b = stage.querySelector('[data-start]'); b.onclick = () => res(); setTimeout(() => b.focus({ preventScroll: true }), 60);
         if (game.prepare) try { game.prepare(); } catch (e) { /* the round loads it again */ }
         ctx.cleanup(() => res());
       });
@@ -669,7 +763,13 @@
     function finish(stopped) {
       if (dlg.querySelector('.gm-p__end')) return;
       const done = results.filter(r => !r.skipped), ok = done.filter(r => r.ok).length, part = done.reduce((s, r) => s + (r.part || 0), 0);
-      if (done.length) { db.sessions.push({ g: game.id, at: Date.now(), n: done.length, ok, part: +(part / done.length).toFixed(3), skipped: results.length - done.length, level: db.settings.level, mins: Math.max(1, Math.round((Date.now() - t0) / 60000)), stopped }); if (db.sessions.length > 300) db.sessions.splice(0, db.sessions.length - 300); save(); ERLY.emit && ERLY.emit('games:session', { g: game.id }); }
+      const xp0 = xpTotal(), lv0 = levelOf(xp0).i; let newly = [], pb = false;
+      if (done.length) { const solvedNow = done.filter(r => r.ok && r.mid).map(r => r.mid);
+        if (game.studio) solvedNow.forEach(mid => { const k = game.id + ':' + mid; if (!db.solved[k]) { db.solved[k] = Date.now(); newly.push(mid); } });
+        const bk = game.id + '|' + db.settings.level, b = db.best[bk] || { ok: 0, pb: 0 }; if (ok > b.ok) { if (b.ok > 0) { b.pb = (b.pb || 0) + 1; pb = true; } b.ok = ok; } // a best only counts when it beats an earlier result at the same level db.best[bk] = b;
+        const dy = daily(); if (game.id === dy.g.id && solvedNow.includes(dy.m.id)) db.daily[dy.key] = Date.now();
+        db.sessions.push({ g: game.id, at: Date.now(), n: done.length, ok, part: +(part / done.length).toFixed(3), skipped: results.length - done.length, level: db.settings.level, mins: Math.max(1, Math.round((Date.now() - t0) / 60000)), stopped, solved: solvedNow, retried: done.filter(r => r.ok && r.part < 1).length }); if (db.sessions.length > 300) db.sessions.splice(0, db.sessions.length - 300); save(); ERLY.emit && ERLY.emit('games:session', { g: game.id }); }
+      const xp1 = xpTotal(), gained = xp1 - xp0, lvUp = levelOf(xp1).i > lv0;
       dead = true; cleanups.forEach(f => { try { f(); } catch (e) { /* ok */ } }); if (skipR && !skipR.used) { skipR.used = true; skipR.res({ skipped: true }); }
       dlg.querySelector('.gm-p__bar i').style.width = '100%'; setPause(false); dlg.querySelector('.gm-p__tools').innerHTML = '';
       const note = observation(game, results);
@@ -677,15 +777,35 @@
         <div class="gm-burst" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 25.7}deg;--d:${(i % 4) * 0.05}s"></i>`).join('')}</div>
         <h3>${stopped ? T('Stopped — that’s completely fine', 'توقفت — لا بأس إطلاقاً') : T('Session complete', 'اكتملت الجلسة')}</h3>
         <div class="gm-end__stats"><div><b>${done.length}</b><span>${T('rounds played', 'جولات لُعبت')}</span></div><div><b>${ok}</b><span>${T('fully right', 'صحيحة تماماً')}</span></div><div><b>${results.length - done.length}</b><span>${T('skipped', 'تُخطّيت')}</span></div></div>
+        ${game.studio ? studioSummary(game, results, { gained, xp1, lvUp, newly, pb, stopped }) : (gained ? `<p class="gm-end__xp">+${gained} XP${pb ? ' · ' + T('new personal best', 'رقم شخصي جديد') : ''}</p>` : '')}
         ${note ? `<p class="gm-end__obs">${note}</p>` : ''}
         <div class="gm-end__tips"><b>${T('Strategies worth trying', 'استراتيجيات تستحق التجربة')}</b><ul>${game.tips.map(t => `<li>${L(t)}</li>`).join('')}</ul></div>
         <div class="gm-end__helped"><b>${T('What helped today? (optional, saved on this device)', 'ما الذي ساعدك اليوم؟ (اختياري، يُحفظ على هذا الجهاز)')}</b><div>${[['slow', 'Going slower', 'التمهّل'], ['aloud', 'Saying it aloud', 'القول بصوت'], ['chunk', 'Grouping / chunking', 'التجميع'], ['picture', 'Picturing it', 'التخيّل'], ['break', 'Taking a pause', 'أخذ استراحة']].map(([h, en, ar]) => `<button type="button" data-c="helped" data-h="${h}">${T(en, ar)}</button>`).join('')}</div></div>
         <p class="gm-end__note">${T('This was practice, not a test. Scores show how today’s rounds went — they are not a measure of ability and are never used to label anyone.', 'كان هذا تدريباً لا اختباراً. النتائج تعكس جولات اليوم فقط، وليست مقياساً للقدرة ولا تُستخدم لتصنيف أي شخص.')}</p>
         <div class="gp-row gp-row--c"><button type="button" class="gp-btn" data-c="again">${T('Play again', 'العب مجدداً')}</button><button type="button" class="gp-btn gp-btn--ghost" data-c="other">${T('Try another game', 'جرّب لعبة أخرى')}</button><button type="button" class="gp-btn gp-btn--ghost" data-c="close">${T('Back to games', 'العودة للألعاب')}</button></div></div>`;
       fb.textContent = '';
-      dlg.querySelector('[data-c="again"]').focus();
+      dlg.querySelector('[data-c="again"]').focus({ preventScroll: true });
     }
     loop();
+  }
+  /* v52: the results of a subject game — what was learned, what went well, what deserves more practice, and a useful
+     next challenge (never just "you won") */
+  function studioSummary(game, rs, o) {
+    const d = rs.filter(r => !r.skipped), ok = d.filter(r => r.ok), uniq = a => [...new Set(a.filter(Boolean))];
+    const good = uniq(ok.map(r => r.concept)), more = uniq(d.filter(r => !r.ok).map(r => r.concept)).filter(c => !good.includes(c)), learned = uniq(ok.map(r => r.learned));
+    const lv = levelOf(o.xp1), lvNum = LV[db.settings.level] || 2, list = game.missions[lvNum] || [], left = list.filter(x => !db.solved[game.id + ':' + x.id]).length;
+    const up = lvNum < 3 && !left ? (lvNum === 1 ? 'standard' : 'stretch') : null, same = GAMES.filter(g => g.studio && g.id !== game.id && g.subject === game.subject)[0];
+    const next = up ? `<p>${T('You have solved every mission at this level. Ready for harder ones?', 'حللت كل مهمات هذا المستوى. مستعد للأصعب؟')}</p><button type="button" class="gp-btn" data-c="nextlv" data-lv="${up}">${T('Play at', 'العب بمستوى')} ${L(LVNAME[up])} →</button>`
+      : left ? `<p>${left} ${left === 1 ? T('mission at this level is still unsolved — play again to crack it.', 'مهمة لم تُحل بعد.') : T('missions at this level are still unsolved — play again to crack them.', 'مهمات لم تُحل بعد.')}</p>`
+      : same ? `<p>${T('Every level mastered! Try another', 'أتقنت كل المستويات! جرّب لعبة أخرى في')} ${L(CATS[game.cat])} ${T('game', '')}: <b>${L(same.title)}</b>.</p>` : `<p>${T('Every mission mastered — try a game in another subject.', 'أتقنت كل المهمات.')}</p>`;
+    const pct = lv.to ? Math.round((o.xp1 - lv.from) / (lv.to - lv.from) * 100) : 100;
+    return `<div class="gs-sum">
+      <div class="gs-sum__top"><div><b>${ok.length}<i>/${d.length}</i></b><span>${T('missions solved', 'مهمات محلولة')}</span></div><div><b>+${o.gained}</b><span>XP${o.newly.length ? ' · ' + o.newly.length + ' ' + T('new', 'جديدة') : ''}${o.pb ? ' · ' + T('personal best', 'رقم شخصي') : ''}</span></div>
+        <div class="gs-sum__lv"><span>${T('Level', 'المستوى')} <b>${esc(lv.name)}</b>${o.lvUp ? ` <em>${T('level up!', 'ارتقيت!')}</em>` : ''}</span><i class="gs-meter" style="--p:${pct}%"></i><small>${lv.to ? `${o.xp1} / ${lv.to} XP ${T('to', 'إلى')} ${esc(lv.nextName)}` : `${o.xp1} XP`}</small></div></div>
+      ${learned.length ? `<div class="gs-sum__b"><h4>${T('What you learned', 'ما تعلّمته')}</h4><ul>${learned.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      <div class="gs-sum__row"><div class="gs-sum__b"><h4>${T('You did well with', 'أجدت في')}</h4>${good.length ? `<p class="gs-chips">${good.map(c => `<span class="is-ok">${esc(c)}</span>`).join('')}</p>` : `<p class="gs-dim">${T('Nothing solved yet this time — every attempt teaches the model.', 'لم تحل شيئًا هذه المرة.')}</p>`}</div>
+        <div class="gs-sum__b"><h4>${T('Worth more practice', 'يستحق مزيدًا من التدريب')}</h4>${more.length ? `<p class="gs-chips">${more.map(c => `<span>${esc(c)}</span>`).join('')}</p>` : `<p class="gs-dim">${T('Nothing flagged in this session.', 'لا شيء هذه المرة.')}</p>`}</div></div>
+      <div class="gs-sum__b gs-sum__next"><h4>${T('Next challenge', 'التحدي التالي')}</h4>${next}<small>${solvedIn(game.id)} / ${missionTotal(game.id)} ${T('missions solved in this game overall', 'مهمات محلولة في هذه اللعبة')}</small></div></div>`;
   }
   // an encouraging, factual observation about THIS session — never a judgement about the person
   function observation(game, rs) {
@@ -714,7 +834,7 @@
     const k = e => { if (e.key === 'Escape') close(); };
     addEventListener('keydown', k);
     dlg.addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (!c) return; if (c.dataset.c === 'close') close(); if (c.dataset.c === 'clear' && confirm(T('Delete all game results on this device?', 'حذف كل نتائج الألعاب على هذا الجهاز؟'))) { db.sessions = []; save(); close(); ERLY.toast && ERLY.toast(T('Game data cleared.', 'تم مسح بيانات الألعاب.')); } });
-    dlg.querySelector('[data-c="close"]').focus();
+    dlg.querySelector('[data-c="close"]').focus({ preventScroll: true });
   }
 
   if (window.I18N && I18N.onChange) I18N.onChange(() => render({ quiet: true }));

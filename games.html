@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="assets/css/games.css?v=37">
   <link rel="stylesheet" href="assets/css/games-arcade.css?v=48d">
   <link rel="stylesheet" href="assets/css/games-portal.css?v=51b">
+  <link rel="stylesheet" href="assets/css/games-studio.css?v=52a">
   <script type="importmap">{ "imports": { "three": "./assets/vendor/three/build/three.module.min.js", "three/addons/": "./assets/vendor/three/examples/jsm/" } }</script>
   <script>
     try { var r = sessionStorage.getItem('acubins-role'); if (!r) { var s = JSON.parse(localStorage.getItem('acubins-session') || 'null'); if (s && s.exp > Date.now() && s.role) { r = s.role; sessionStorage.setItem('acubins-role', r); } } if (r !== 'student') location.replace('login.html?next=student&back=' + encodeURIComponent(location.pathname.split('/').pop() + location.search + location.hash)); } catch (e) {}
@@ -36,8 +37,14 @@
   <link rel="stylesheet" href="assets/css/theme-fx.css?v=19">
   <link rel="stylesheet" href="assets/css/v9.css?v=38">
   <link rel="stylesheet" href="assets/css/companion-holo.css?v=19">
+  <link rel="stylesheet" href="assets/css/games-gate.css?v=52">
+  <script>/* v52: arriving through the studio gate — the page opens already inside the iris (games-gate.css) */
+    try { var g = +sessionStorage.getItem('gs-gate'); sessionStorage.removeItem('gs-gate'); if (g && Date.now() - g < 15000 && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('gs-arrive'); } catch (e) {}
+  </script>
 </head>
 <body class="quest-page games-page">
+  <div class="gs-gate gs-gate--arrive" id="gsArrive" aria-hidden="true"><div class="gs-gate__iris" style="--col:var(--gs-bg)"></div><div class="gs-gate__label"><svg class="gs-gate__mark" viewBox="0 0 200 120"><path class="gs-gate__route" d="M14 96 C 44 60 62 40 86 52 S 120 92 140 64 S 176 30 188 42" fill="none"/><circle cx="14" cy="96" r="7"/><circle cx="52" cy="58" r="7"/><circle cx="86" cy="52" r="7"/><circle cx="114" cy="80" r="7"/><circle cx="140" cy="64" r="7"/><circle cx="166" cy="38" r="7"/><circle cx="188" cy="42" r="7"/></svg><span class="gs-gate__k">ERLY</span><span class="gs-gate__t" data-i18n="gs.gate">Learning Games Studio</span></div></div>
+  <script>(function () { var a = document.getElementById('gsArrive'); if (!document.documentElement.classList.contains('gs-arrive')) { a.remove(); return; } var open = function () { a.classList.add('is-open'); setTimeout(function () { a.remove(); document.documentElement.classList.remove('gs-arrive'); }, 900); }; if (document.readyState === 'complete') setTimeout(open, 260); else addEventListener('load', function () { setTimeout(open, 160); }); setTimeout(function () { if (a.isConnected) open(); }, 2500); })();</script>
   <div class="q-bg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <header class="q-top">
     <a class="q-back" href="student.html"><span aria-hidden="true">←</span> <span data-i18n="gm.back">Dashboard</span></a>
@@ -58,15 +65,38 @@
 
   <main class="q-main" id="main">
     <div class="amb amb--page" data-ambient="aurora" aria-hidden="true"></div>
-    <section class="gm-hero gm-head" aria-labelledby="gmTitle">
-      <div>
-        <p class="kicker"><span data-i18n="gm.kicker">Learning Games · practice, not a test</span></p>
-        <h1 class="q-title" id="gmTitle" data-i18n="gm.title">Learning Games</h1>
-        <p class="q-lead" data-i18n="gm.lead">Twelve short, optional games across ten areas of studying: reading, vocabulary, memory, planning, focus, listening, writing, spatial thinking, patterns and problem-solving. Pick what you like, change the difficulty any time, pause or stop whenever you want — nothing is lost and nothing counts against you.</p>
+    <section class="gm-hero gm-head gs-hero" aria-labelledby="gmTitle">
+      <div class="gs-hero__copy">
+        <p class="gs-kicker"><span class="gs-kicker__dot" aria-hidden="true"></span><span data-i18n="gs.kicker">ERLY Games Studio</span></p>
+        <h1 class="q-title" id="gmTitle"><span data-i18n="gm.title">Learning Games</span> <em data-i18n="gs.studio">Studio</em></h1>
+        <p class="q-lead" data-i18n="gs.lead">Bend a graph to guide a runner, land a probe on the Moon, build molecules atom by atom, balance a living meadow, program a robot — and nineteen games in all. Play to understand: every mission teaches something real.</p>
+        <div class="gs-hero__cta"><a class="gs-btn gs-btn--primary" href="#gsCatalog" data-explore><span data-i18n="gs.explore">Explore the games</span> <span aria-hidden="true">↓</span></a><a class="gm-hero__dash" href="student.html"><span aria-hidden="true">←</span> <span data-i18n="gm.dash">Return to dashboard</span></a></div>
         <p class="gm-bound" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-i18n="gm.bound">These games are for practice and enjoyment. They do not test, detect or diagnose anything (including dyslexia, ADHD or any other condition), and your results are never used to label you. No camera or microphone is used. Your scores stay on this device unless you clear them.</span></p>
-        <a class="gm-hero__dash" href="student.html"><span aria-hidden="true">←</span> <span data-i18n="gm.dash">Return to dashboard</span></a>
       </div>
-      <div class="gm-orbit" aria-hidden="true"><div class="gm-orbit__ring"><span style="--c:#f97316;--a:-90deg">📖</span><span style="--c:#fb7185;--a:-18deg">🔤</span><span style="--c:#a855f7;--a:54deg">🧠</span><span style="--c:#22c55e;--a:126deg">🗺️</span><span style="--c:#eab308;--a:198deg">🎯</span></div><div class="gm-orbit__ring gm-orbit__ring--2"><span style="--c:#ec4899;--a:-54deg">🎧</span><span style="--c:#14b8a6;--a:18deg">✍️</span><span style="--c:#38bdf8;--a:90deg">🧊</span><span style="--c:#6366f1;--a:162deg">🔷</span><span style="--c:#84cc16;--a:234deg">🧩</span></div><div class="gm-orbit__core">🎮</div></div>
+      <div class="gs-hero__art" aria-hidden="true">
+        <svg class="gs-scene" viewBox="0 0 520 360" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <radialGradient id="gsPlanet" cx="35%" cy="30%" r="75%"><stop offset="0" class="gs-s-p1"/><stop offset=".55" class="gs-s-p2"/><stop offset="1" class="gs-s-p3"/></radialGradient>
+            <linearGradient id="gsPath" x1="0" x2="1"><stop offset="0" class="gs-s-a1"/><stop offset="1" class="gs-s-a2"/></linearGradient>
+            <linearGradient id="gsFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gs-s-f0"/><stop offset="1" class="gs-s-f1"/></linearGradient>
+          </defs>
+          <g class="gs-stars"><circle cx="0" cy="0" r="1.0" style="--d:0.0s"/><circle cx="97" cy="53" r="1.5" style="--d:0.6s"/><circle cx="194" cy="106" r="2.0" style="--d:1.2s"/><circle cx="291" cy="159" r="1.0" style="--d:1.7999999999999998s"/><circle cx="388" cy="212" r="1.5" style="--d:2.4s"/><circle cx="485" cy="45" r="2.0" style="--d:3.0s"/><circle cx="62" cy="98" r="1.0" style="--d:3.5999999999999996s"/><circle cx="159" cy="151" r="1.5" style="--d:0.0s"/><circle cx="256" cy="204" r="2.0" style="--d:0.6s"/><circle cx="353" cy="37" r="1.0" style="--d:1.2s"/><circle cx="450" cy="90" r="1.5" style="--d:1.7999999999999998s"/><circle cx="27" cy="143" r="2.0" style="--d:2.4s"/><circle cx="124" cy="196" r="1.0" style="--d:3.0s"/><circle cx="221" cy="29" r="1.5" style="--d:3.5999999999999996s"/><circle cx="318" cy="82" r="2.0" style="--d:0.0s"/><circle cx="415" cy="135" r="1.0" style="--d:0.6s"/><circle cx="512" cy="188" r="1.5" style="--d:1.2s"/><circle cx="89" cy="21" r="2.0" style="--d:1.7999999999999998s"/><circle cx="186" cy="74" r="1.0" style="--d:2.4s"/><circle cx="283" cy="127" r="1.5" style="--d:3.0s"/><circle cx="380" cy="180" r="2.0" style="--d:3.5999999999999996s"/><circle cx="477" cy="13" r="1.0" style="--d:0.0s"/><circle cx="54" cy="66" r="1.5" style="--d:0.6s"/><circle cx="151" cy="119" r="2.0" style="--d:1.2s"/><circle cx="248" cy="172" r="1.0" style="--d:1.7999999999999998s"/><circle cx="345" cy="5" r="1.5" style="--d:2.4s"/><circle cx="442" cy="58" r="2.0" style="--d:3.0s"/><circle cx="19" cy="111" r="1.0" style="--d:3.5999999999999996s"/><circle cx="116" cy="164" r="1.5" style="--d:0.0s"/><circle cx="213" cy="217" r="2.0" style="--d:0.6s"/><circle cx="310" cy="50" r="1.0" style="--d:1.2s"/><circle cx="407" cy="103" r="1.5" style="--d:1.7999999999999998s"/><circle cx="504" cy="156" r="2.0" style="--d:2.4s"/><circle cx="81" cy="209" r="1.0" style="--d:3.0s"/></g>
+          <circle cx="408" cy="96" r="58" fill="url(#gsPlanet)"/>
+          <ellipse cx="408" cy="96" rx="92" ry="18" class="gs-ring" transform="rotate(-16 408 96)"/>
+          <path d="M0 300 Q130 250 260 282 T520 270 V360 H0Z" fill="url(#gsFloor)"/>
+          <g class="gs-grid"><path d="M-80 360 L141.0 290"/><path d="M-20 360 L162.0 290"/><path d="M40 360 L183.0 290"/><path d="M100 360 L204.0 290"/><path d="M160 360 L225.0 290"/><path d="M220 360 L246.0 290"/><path d="M280 360 L267.0 290"/><path d="M340 360 L288.0 290"/><path d="M400 360 L309.0 290"/><path d="M460 360 L330.0 290"/><path d="M520 360 L351.0 290"/><path d="M580 360 L372.0 290"/><path d="M0 320H520M0 340H520"/></g>
+          <path class="gs-route" d="M44 262 C 110 200 150 150 210 176 S 300 250 340 196 S 430 120 476 156" fill="none" stroke="url(#gsPath)"/>
+          <g class="gs-nodes">
+            <g transform="translate(44 262)" style="--d:0s"><circle r="17"/><path d="M-7 5l3-11 4 6 3-4 4 9" class="gs-g"/></g>
+            <g transform="translate(118 196)" style="--d:.7s"><circle r="17"/><path d="M0-8l7 4v8L0 8l-7-4v-8zM-7-4l7 4 7-4M0 0v8" class="gs-g"/></g>
+            <g transform="translate(210 176)" style="--d:1.4s"><circle r="17"/><circle r="2.2" class="gs-gf"/><ellipse rx="9" ry="3.6" class="gs-g"/><ellipse rx="9" ry="3.6" transform="rotate(60)" class="gs-g"/><ellipse rx="9" ry="3.6" transform="rotate(120)" class="gs-g"/></g>
+            <g transform="translate(280 232)" style="--d:2.1s"><circle r="17"/><path d="M-6 6l12-12M-6 6a2.5 2.5 0 1 1 0 .1M6-6a2.5 2.5 0 1 1 0 .1" class="gs-g"/></g>
+            <g transform="translate(340 196)" style="--d:2.8s"><circle r="17"/><path d="M0 8c-5-3-7-7-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 3-2 7-7 10zM0-4v12" class="gs-g"/></g>
+            <g transform="translate(410 150)" style="--d:3.5s"><circle r="17"/><path d="M-4-6l-5 6 5 6M4-6l5 6-5 6" class="gs-g"/></g>
+            <g transform="translate(476 156)" style="--d:4.2s"><circle r="17"/><rect x="-7" y="-7" width="14" height="14" rx="3" class="gs-g"/><circle cx="-3" cy="-3" r="1.4" class="gs-gf"/><circle cx="3" cy="3" r="1.4" class="gs-gf"/></g>
+          </g>
+        </svg>
+      </div>
     </section>
     <div id="gamesApp"></div>
   </main>
@@ -94,8 +124,11 @@
   <script src="assets/js/accent.js?v=19"></script>
   <script src="assets/js/games-data.js?v=19"></script>
   <script src="assets/js/games-fx.js?v=48d"></script>
-  <script src="assets/js/games-art.js?v=51b"></script>
-  <script src="assets/js/games.js?v=51a"></script>
+  <script src="assets/js/games-art.js?v=52"></script>
+  <script src="assets/js/games/gs-kit.js?v=52a"></script>
+  <script src="assets/js/games/gs-meta.js?v=52"></script>
+  <script src="assets/js/games.js?v=52a"></script>
+  <script src="assets/js/games-gate.js?v=52a"></script>
   <script src="assets/js/theme-fx.js?v=19"></script>
   <script src="assets/js/ambient.js?v=19" defer></script>
   <script src="assets/js/a11y.js?v=19"></script>
