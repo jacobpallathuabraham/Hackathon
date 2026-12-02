@@ -42,17 +42,17 @@
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = 0.92; speechSynthesis.speak(u); return true; } catch (e) { return false; }
   }
 
-  const CATS = { // v50: harmonised palette (same as GMART.PAL, light tone)
-    reading: ['Reading comprehension', 'فهم المقروء', '#ef9b50', '📖'],
-    vocab: ['Vocabulary & language', 'المفردات واللغة', '#fb8c90', '🔤'],
-    memory: ['Memory', 'الذاكرة', '#c59af6', '🧠'],
-    planning: ['Planning', 'التخطيط', '#61ca8b', '🗺️'],
-    attention: ['Focus & attention', 'التركيز والانتباه', '#d5ab3a', '🎯'],
-    listening: ['Listening', 'الاستماع', '#ed8cc5', '🎧'],
-    writing: ['Writing & creativity', 'الكتابة والإبداع', '#00ccc4', '✍️'],
-    spatial: ['Spatial & 3D', 'المكاني وثلاثي الأبعاد', '#48befa', '🧊'],
-    pattern: ['Pattern recognition', 'التعرّف على الأنماط', '#98a9ff', '🔷'],
-    problem: ['Problem-solving', 'حل المشكلات', '#98c15f', '🧩']
+  const CATS = { // v51: the print palette (GMART.PAL dark-theme tones: the hall is always a dark stage)
+    reading: ['Reading comprehension', 'فهم المقروء', '#e7a68d', '📖'],
+    vocab: ['Vocabulary & language', 'المفردات واللغة', '#e8a1a9', '🔤'],
+    memory: ['Memory', 'الذاكرة', '#bfabe6', '🧠'],
+    planning: ['Planning', 'التخطيط', '#90c79b', '🗺️'],
+    attention: ['Focus & attention', 'التركيز والانتباه', '#d4b278', '🎯'],
+    listening: ['Listening', 'الاستماع', '#e2a1bf', '🎧'],
+    writing: ['Writing & creativity', 'الكتابة والإبداع', '#72c9c3', '✍️'],
+    spatial: ['Spatial & 3D', 'المكاني وثلاثي الأبعاد', '#84bfe9', '🧊'],
+    pattern: ['Pattern recognition', 'التعرّف على الأنماط', '#a2b5ef', '🔷'],
+    problem: ['Problem-solving', 'حل المشكلات', '#b5be7f', '🧩']
   };
   // how to play — shown on each game's intro screen
   const HOW = {
@@ -517,8 +517,8 @@
         <p class="gx-jsub">${next ? `${T('Closest medal', 'أقرب وسام')}: <b>${L(next[2])}</b> — ${L(next[3]).toLowerCase()} (${next[5][1]})` : T('Every medal earned — wonderful practice!', 'نلت كل الأوسمة — تدريب رائع!')}</p></div>
         <div class="gx-total" role="img" aria-label="${got} ${T('of', 'من')} ${B.length} ${T('medals earned', 'أوسمة')}"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" class="gx-total__track"/>${got ? `<circle cx="30" cy="30" r="26" class="gx-total__arc" stroke-dasharray="${(C * got / B.length).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 30 30)"/>` : ''}</svg><span><b>${got}</b>/${B.length}<small>${T('medals', 'أوسمة')}</small></span></div></header>
       <div class="gx-journey__grid">
-      <div class="gm-recent"><h3 class="gx-jh3">${T('Continue playing', 'تابع اللعب')}</h3>${recent.length ? `<ul>${recent.map(x => { const g = GAMES.find(y => y.id === x.g); return g ? `<li><button type="button" class="gx-cont-card" data-play="${g.id}" aria-label="${esc(T('Play again', 'العب مجددًا') + ': ' + L(g.title))}">${A ? A.orb(g.cat) : ''}<span class="gx-cc__t"><b>${L(g.title)}</b><small>${L(CATS[g.cat])} · ${x.n} ${x.n === 1 ? T('round', 'جولة') : T('rounds', 'جولات')} · ${ago(x.at)}</small></span><span class="gx-cc__go" aria-hidden="true">${A ? A.icon('play') : '▶'}</span></button></li>` : ''; }).join('')}</ul>` : `<p class="gx-empty">${T('Nothing yet — pick any game below. Your activity is kept only on this device.', 'لا شيء بعد — اختر أي لعبة أدناه. يُحفظ نشاطك على هذا الجهاز فقط.')}</p>`}</div>
-      <div class="gm-badges"><h3 class="gx-jh3">${T('Medals', 'الأوسمة')} <small>${T('for taking part, never for scores', 'للمشاركة، لا للنتائج')}</small></h3><ul>${B.map(([id, ic, t, d, on, p]) => `<li class="${on ? 'is-on' : ''}" data-badge="${id}">${medal(ic, on, p[0])}<span class="gx-mt"><b>${L(t)}</b><small>${L(d)}</small><em>${on ? T('Earned', 'نلته') : p[1]}</em></span></li>`).join('')}</ul></div>
+      <div class="gm-recent"><h3 class="gx-jh3">${T('Continue playing', 'تابع اللعب')}</h3>${recent.length ? `<ul>${recent.map(x => { const g = GAMES.find(y => y.id === x.g); return g ? `<li><button type="button" class="gx-cont-card" data-play="${g.id}" aria-label="${esc(T('Play again', 'العب مجددًا') + ': ' + L(g.title))}">${A ? A.mark(g.cat) : ''}<span class="gx-cc__t"><b>${L(g.title)}</b><small>${L(CATS[g.cat])} · ${x.n} ${x.n === 1 ? T('round', 'جولة') : T('rounds', 'جولات')} · ${ago(x.at)}</small></span><span class="gx-cc__go" aria-hidden="true">${A ? A.icon('play') : '▶'}</span></button></li>` : ''; }).join('')}</ul>` : `<p class="gx-empty">${T('Nothing yet — pick any game below. Your activity is kept only on this device.', 'لا شيء بعد — اختر أي لعبة أدناه. يُحفظ نشاطك على هذا الجهاز فقط.')}</p>`}</div>
+      <div class="gm-badges"><h3 class="gx-jh3">${T('Medals', 'الأوسمة')} <small>${got} ${T('of', 'من')} ${B.length}</small></h3><ul>${B.map(([id, ic, t, d, on, p]) => `<li class="${on ? 'is-on' : ''}" data-badge="${id}">${medal(ic, on, p[0])}<span class="gx-mt"><b>${L(t)}</b><small>${L(d)}</small><em>${on ? T('Earned', 'نلته') : p[1]}</em></span></li>`).join('')}<li class="gx-note" aria-hidden="true"><span>${T('Medals are for taking part — never for scores, speed or rank.', 'الأوسمة للمشاركة — لا للنتائج أو السرعة أو الترتيب.')}</span></li></ul></div>
       </div>
     </section>`;
   }

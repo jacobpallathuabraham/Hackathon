@@ -5,10 +5,12 @@
    tone, L 0.56 / C 0.15 for the deep tone) and differs only in hue — no colour shouts louder than another. */
 (function () {
   'use strict';
+  // [ink on cream paper (light theme), tone on warm charcoal (dark theme)] — OKLCH L .52/.78, C .10/.085, hue only differs;
+  // the hues are anchored on the site's own terracotta, teal, ochre and plum (v51: a print palette, not neon)
   const PAL = {
-    reading: ['#ef9b50', '#b25900'], vocab: ['#fb8c90', '#bc4852'], memory: ['#c59af6', '#8959ba'], planning: ['#61ca8b', '#008d4b'],
-    attention: ['#d5ab3a', '#996c00'], listening: ['#ed8cc5', '#af4a88'], writing: ['#00ccc4', '#008e88'], spatial: ['#48befa', '#007fbf'],
-    pattern: ['#98a9ff', '#5d69cb'], problem: ['#98c15f', '#5a8400']
+    reading: ['#985438', '#e7a68d'], vocab: ['#994f59', '#e8a1a9'], memory: ['#725b9a', '#bfabe6'], planning: ['#397949', '#90c79b'],
+    attention: ['#876114', '#d4b278'], listening: ['#934f71', '#e2a1bf'], writing: ['#007b76', '#72c9c3'], spatial: ['#27709c', '#84bfe9'],
+    pattern: ['#5365a3', '#a2b5ef'], problem: ['#676f22', '#b5be7f']
   };
   // 24 × 24 line icons, drawn with currentColor (stroke 1.8, round joins)
   const P = {
@@ -34,7 +36,26 @@
     pad: '<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9" fill="currentColor"/><circle cx="17.8" cy="13.8" r=".9" fill="currentColor"/>'
   };
   const icon = (k, cls) => `<svg class="${cls || 'gx-ic'}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[k] || P.pad}</svg>`;
-  // a glossy orb in the category's two tones with its icon (CSS: .gx-orb)
-  const orb = (cat, extra) => { const c = PAL[cat] || PAL.pattern; return `<span class="gx-orb${extra ? ' ' + extra : ''}" style="--c1:${c[0]};--c2:${c[1]}" aria-hidden="true">${icon(cat)}</span>`; };
-  window.GMART = { PAL, icon, orb };
+  // the category's colour as CSS variables: --cl (light theme) and --cd (dark theme); .gx-c picks the right one
+  const cv = cat => { const c = PAL[cat] || PAL.pattern; return `--cl:${c[0]};--cd:${c[1]}`; };
+  // a flat, print-like mark: a soft tinted square with the category's line icon (CSS: .gx-mark)
+  const mark = (cat, extra) => `<span class="gx-mark gx-c${extra ? ' ' + extra : ''}" style="${cv(cat)}" aria-hidden="true">${icon(cat)}</span>`;
+  /* a small geometric poster, one form per category (Bauhaus-like: circles, quarters, bars, triangles) on a 5 × 2 grid */
+  const FORMS = {
+    reading: '<rect x="8" y="8" width="84" height="84" rx="4"/><rect x="8" y="50" width="84" height="42" rx="4" class="o"/>',
+    vocab: '<circle cx="50" cy="50" r="42"/><circle cx="50" cy="50" r="20" class="o"/>',
+    memory: '<path d="M8 92V8a84 84 0 0 1 84 84z"/>',
+    planning: '<path d="M8 92 50 8 92 92z"/>',
+    attention: '<circle cx="50" cy="50" r="42" class="o"/><circle cx="50" cy="50" r="16"/>',
+    listening: '<path d="M8 50a42 42 0 0 1 84 0z"/><path d="M8 58h84v8H8zM8 74h84v8H8z"/>',
+    writing: '<rect x="8" y="8" width="26" height="84" rx="3"/><rect x="40" y="30" width="26" height="62" rx="3" class="o"/><rect x="72" y="52" width="20" height="40" rx="3"/>',
+    spatial: '<path d="M50 6 92 28v44L50 94 8 72V28z" class="o"/><path d="M50 6 92 28 50 50 8 28z"/>',
+    pattern: '<path d="M50 6 94 50 50 94 6 50z"/><path d="M50 30 70 50 50 70 30 50z" class="o"/>',
+    problem: '<path d="M8 8h50v34H8z"/><path d="M42 58h50v34H42z" class="o"/><circle cx="74" cy="25" r="17"/>'
+  };
+  const poster = (order, cols = 5) => { const rows = Math.ceil(order.length / cols); return `<svg class="gx-poster" viewBox="0 0 ${cols * 110 + 10} ${rows * 110 + 10}" role="img" aria-label="Ten areas of play">${order.map((cat, i) => `<g transform="translate(${10 + (i % cols) * 110} ${10 + Math.floor(i / cols) * 110})"><g class="gx-form gx-c" data-cat="${cat}" style="${cv(cat)};--i:${i}">${FORMS[cat]}</g></g>`).join('')}</svg>`; };
+  window.GMART = { PAL, icon, mark, cv, poster };
+  // games.html: the hero's emoji orbit becomes the same geometric poster (v51 — one visual language with the dashboard)
+  const hero = () => { const o = document.querySelector('.games-page .gm-hero .gm-orbit'); if (!o || o.dataset.gx) return; o.dataset.gx = '1'; o.classList.add('gx-hero-art'); o.innerHTML = poster(['reading', 'vocab', 'memory', 'planning', 'attention', 'listening', 'writing', 'spatial', 'pattern', 'problem'], 5); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hero); else hero();
 })();
