@@ -16,3 +16,8 @@ What they covered is now covered by:
   rebuilt. Its replacement is `tests/e2e/handwriting-studio-v24.e2e.js`. `tests/e2e/ink-studio.e2e.js` keeps the
   student portal → Handwriting ink-transition checks and the phone layout. Its v22 writing-surface and on-screen-OCR sections
   were removed; the v24 suite covers both on the new studio.
+
+`handwriting-studio-v24.e2e.js` (retired in v53): it tested the v24 Studio shell — the consent banner before saving, the
+paper/size selects in the footer and the old layer buttons. v53 replaced those (autosave on by default, Page setup
+dialog, icon layer controls). Every behaviour it covered is re-tested against the new interface, with more depth, in
+`tests/e2e/handwriting-studio-v53.e2e.js`.

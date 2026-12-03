@@ -202,7 +202,7 @@
   H.inspectorFor.sci = it => { const k = K[it.k], p = Object.assign({}, k.def, it.p), r = compute(it), sec = H.sec;
     const fields = k.fields.map(([key, label, a, b, step, unit]) => { if (a === 'bool') return `<label class="hws-check"><input type="checkbox" data-sp="${key}" ${p[key] ? 'checked' : ''}> ${label}</label>`; if (a === 'text') return `<label class="hws-field">${label}<input data-sp="${key}" data-spt value="${esc(p[key])}" maxlength="80" spellcheck="false"></label>`;
       if (a === 'choice') return `<label class="hws-field">${label}<select data-sp="${key}" data-spt>${b.map(([v, n]) => `<option value="${v}" ${String(p[key]) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
-      return `<label class="hws-range"><span>${label}<output>${P.fmtNum(+p[key], 2)}${unit ? ' ' + unit : ''}</output></span><input type="range" data-sp="${key}" min="${a}" max="${b}" step="${step}" value="${p[key]}"></label>`; }).join('');
+      return `<label class="hws-range"><span>${label}<output aria-hidden="true">${P.fmtNum(+p[key], 2)}${unit ? ' ' + unit : ''}</output></span><input type="range" aria-label="${esc(label)}" data-sp="${key}" min="${a}" max="${b}" step="${step}" value="${p[key]}"></label>`; }).join('');
     let extra = '';
     if (it.k === 'fbd') extra = `<p class="hws-mini">${T('Forces (angle: 0° = right, 90° = up)', 'القوى (الزاوية: 0 يمين، 90 أعلى)')}</p><div class="hws-forces">${p.forces.map((f, i) => `<div class="hws-force"><input data-ff="${i}" data-fk="l" value="${esc(f.l)}" maxlength="8" aria-label="${T('Label', 'تسمية')}" style="color:${f.c}"><label>${T('N', 'ن')}<input type="number" data-ff="${i}" data-fk="mag" value="${f.mag}" step="0.5" min="0" aria-label="${T('Size in newtons', 'المقدار')}"></label><label>°<input type="number" data-ff="${i}" data-fk="ang" value="${f.ang}" step="5" aria-label="${T('Angle in degrees', 'الزاوية')}"></label><button type="button" class="hws-ib" data-fdel="${i}" aria-label="${T('Remove force', 'إزالة القوة')} ${esc(f.l)}">${H.ico('trash', 14)}</button></div>`).join('')}</div><button type="button" class="hws-btn" data-fadd>${T('+ Add a force', '+ أضف قوة')}</button>`;
     if (it.k === 'equation' && r.q && !r.q.balanced) { const b = (() => { try { return P.balance(p.eq); } catch (e) { return null; } })(); extra = b ? `<p class="hws-mini">${T('A balanced version:', 'نسخة موزونة:')} <b>${esc(b.text)}</b></p><button type="button" class="hws-btn" data-sbal="${esc(b.text.replace('→', '->'))}">${T('Use the balanced equation', 'استخدم المعادلة الموزونة')}</button><p class="hws-mini">${T('Try balancing it yourself first — change only the big numbers in front, never the small ones inside a formula.', 'جرّب الوزن بنفسك أولاً.')}</p>` : `<p class="hws-mini">${T('No whole-number balance up to 12 was found — check the formulas.', 'لم يُعثر على وزن.')}</p>`; }
@@ -221,6 +221,8 @@
   H.MODE = H.MODE || {};
   H.MODE.science = { firstTool: 'select',
     inspectorTop(S) { const sel = H.cv ? H.cv.sel() : []; if (sel.length === 1 && sel[0].t === 'sci') return ''; return library() + vecPanel(); },
+    // with a diagram selected its settings come first; the library stays available below them
+    inspectorBottom(S) { const sel = H.cv ? H.cv.sel() : []; return sel.length === 1 && sel[0].t === 'sci' ? library() : ''; },
     toolInspector: { stamp: S => stampPanel(S) },
     onClick(b, S) { const d = b.dataset;
       if (d.sins) return void insert(d.sins);

@@ -115,7 +115,7 @@
   /* ---------- inspector ---------- */
   const sec = (id, title, body, o = {}) => `<details class="hws-sec" data-sec="${id}" ${S.open[id] === false ? '' : 'open'}><summary><span>${title}</span>${o.extra || ''}</summary><div class="hws-sec__b">${body}</div></details>`;
   H.sec = sec;
-  const range = (k, label, min, max, step, val, fmt) => `<label class="hws-range"><span>${label}<output>${fmt ? fmt(val) : val}</output></span><input type="range" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;
+  const range = (k, label, min, max, step, val, fmt) => `<label class="hws-range"><span>${label}<output aria-hidden="true">${fmt ? fmt(val) : val}</output></span><input type="range" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${val}" aria-label="${esc(String(label).replace(/<[^>]+>/g, ''))}" aria-valuetext="${esc(String(fmt ? fmt(val) : val))}"></label>`;
   H.range = range;
   const seg = (attr, opts, cur, label) => `<div class="hws-seg" role="radiogroup" aria-label="${esc(label || '')}">${opts.map(([v, n, ic]) => `<button type="button" role="radio" data-${attr}="${v}" aria-checked="${String(cur) === String(v)}" title="${esc(n)}">${ic ? ico(ic, 16) : ''}${ic ? `<span class="sr-only">${esc(n)}</span>` : esc(n)}</button>`).join('')}</div>`;
   H.seg = seg;
@@ -137,7 +137,7 @@
   H.colour = { hex2rgb, rgb2hex, rgb2hsv, hsv2rgb, rgb2hsl };
   function picker(cur) { const rgb = hex2rgb(cur), [h, s, v] = rgb2hsv(rgb), hsl = rgb2hsl(rgb);
     return `<div class="hws-picker" data-h="${h}"><div class="hws-sv" style="--hue:${h}" role="slider" tabindex="0" aria-label="${T('Saturation and brightness', 'التشبع والسطوع')}" aria-valuetext="${Math.round(s * 100)}% ${T('saturation', 'تشبع')}, ${Math.round(v * 100)}% ${T('brightness', 'سطوع')}"><span class="hws-sv__k" style="left:${s * 100}%;top:${(1 - v) * 100}%"></span></div>
-      <label class="hws-range"><span>${T('Hue', 'تدرج اللون')}<output>${Math.round(h)}°</output></span><input type="range" class="hws-hue" data-hue min="0" max="359" value="${Math.round(h)}"></label>
+      <label class="hws-range"><span>${T('Hue', 'تدرج اللون')}<output aria-hidden="true">${Math.round(h)}°</output></span><input type="range" aria-label="${T('Hue', 'تدرج اللون')}" class="hws-hue" data-hue min="0" max="359" value="${Math.round(h)}"></label>
       <div class="hws-row hws-row--tight"><label class="hws-field">Hex <input data-hexin value="${cur}" maxlength="7" spellcheck="false" autocomplete="off"></label><label class="hws-field">R <input type="number" data-rgb="0" min="0" max="255" value="${rgb[0]}"></label><label class="hws-field">G <input type="number" data-rgb="1" min="0" max="255" value="${rgb[1]}"></label><label class="hws-field">B <input type="number" data-rgb="2" min="0" max="255" value="${rgb[2]}"></label></div>
       <p class="hws-mini">HSL ${hsl[0]}°, ${hsl[1]}%, ${hsl[2]}% · <button type="button" class="hws-link" data-addpal>${T('+ to my palette', '+ إلى لوحتي')}</button></p></div>`; }
   function setColour(c, live) { c = c.toLowerCase(); if (S.colourTarget) { S.colourTarget(c, live); return; } S.tool.color = c; if (!live) pushRecent(c); }
@@ -438,7 +438,7 @@
   function mountCanvas() {
     cv = H.Canvas($('.hws-canvas'), {
       page, tool: () => S.tool, toast,
-      onChange() { changed(); if (S.tool.id === 'select' || S.tool.id === 'lasso') renderProps(); }, onSelect(s) { if (S.tool.id === 'select' || S.tool.id === 'lasso') { S.colourTarget = s.length === 1 && !['image', 'graph', 'sci'].includes(s[0].t) ? (c, live) => { if (live) liveEdit(it => Object.assign({}, it, { color: c })); else { cv.updateSel(it => Object.assign({}, it, { color: c })); S.liveCk = false; pushRecent(c); } S.wheelCur = c; } : null; renderProps(); } },
+      onChange() { dirty(); refreshThumb(); syncUndo(); if (S.tool.id === 'select' || S.tool.id === 'lasso') renderProps(); }, /* the canvas has already scheduled its own (possibly incremental) repaint */ onSelect(s) { if (S.tool.id === 'select' || S.tool.id === 'lasso') { S.colourTarget = s.length === 1 && !['image', 'graph', 'sci'].includes(s[0].t) ? (c, live) => { if (live) liveEdit(it => Object.assign({}, it, { color: c })); else { cv.updateSel(it => Object.assign({}, it, { color: c })); S.liveCk = false; pushRecent(c); } S.wheelCur = c; } : null; renderProps(); } },
       onView(z) { $('.hws-zv').textContent = Math.round(z * 100) + '%'; },
       onPick(c) { S.tool.color = c; pushRecent(c); setTool(S.prevTool || 'pen'); toast(T('Colour picked', 'تم التقاط اللون') + ' ' + c); },
       onStamp() { setTool('select'); }, onAnyDown() { closeFly(); closeMenus(); if (R().classList.contains('props-open') && innerWidth < 1100) closeDrawer(); },
@@ -488,7 +488,7 @@
     if (mod && /^[zys]$/i.test(e.key)) { e.preventDefault(); shortcut(e); } else if (e.key === '?' && !mod) { help(); } });
   function saveNow() { if (!H.store.enabled()) return storageInfo(); H.flush(nb).then(() => toast(T('Saved on this device.', 'تم الحفظ على هذا الجهاز.'))); }
   H.saveNow = saveNow;
-  $('.hws-actions').addEventListener('click', e => { const b = e.target.closest('[data-a],[data-x]'); if (!b) return;
+  $('.hws-actions').addEventListener('click', e => { const b = e.target.closest('[data-a],[data-x],[data-set]'); if (!b) return;
     if (b.dataset.a === 'undo') doUndo(); if (b.dataset.a === 'redo') doRedo(); if (b.dataset.a === 'help') help();
     if (b.dataset.a === 'props') { if (R().classList.contains('props-open')) closeDrawer(); else openDrawer(true); }
     if (b.dataset.a === 'exportMenu' || b.dataset.a === 'settings') { const pop = b.nextElementSibling, open = pop.hidden; closeMenus(); if (b.dataset.a === 'settings') pop.innerHTML = settingsMenu(); pop.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (open) pop.querySelector('button, input').focus(); return; }
@@ -498,7 +498,7 @@
   function settingsMenu() { const row = (k, on, n, d) => `<button role="menuitemcheckbox" aria-checked="${on}" data-set="${k}"><span class="hws-tick">${on ? ico('check', 14) : ''}</span><span><b>${n}</b><small>${d}</small></span></button>`;
     return row('density', P.density === 'compact', T('Compact interface', 'واجهة مضغوطة'), T('Smaller controls; more room for the page.', 'عناصر أصغر.')) + row('contrast', !!P.contrast, T('High contrast', 'تباين عالٍ'), T('Stronger borders, text and focus rings.', 'حدود ونصوص أقوى.')) + row('assist', !!P.shapeAssist, T('Shape assist', 'مساعد الأشكال'), T('Offer to tidy rough shapes (Draw, Graph, Science).', 'اقتراح ترتيب الأشكال.')) + row('snap', !!P.snap, T('Snap to grid', 'الالتقاط للشبكة'), T('Moved items line up with the paper grid.', 'محاذاة مع الشبكة.')) + `<p class="hws-pop__note">${T('Animations follow your device’s “reduce motion” setting.', 'الحركات تتبع إعداد تقليل الحركة.')}</p>`; }
   function closeMenus() { $$('.hws-pop').forEach(p => { p.hidden = true; }); $$('[data-a="exportMenu"],[data-a="settings"]').forEach(b => b.setAttribute('aria-expanded', 'false')); }
-  document.addEventListener('click', e => { if (!e.target.closest('.hws-menu')) closeMenus(); if (!e.target.closest('.hws-fly') && !e.target.closest('[data-tool="shape"]') && !e.target.closest('[data-pmenu]')) closeFly(); });
+  document.addEventListener('click', e => { if (!e.target.isConnected) return; if (!e.target.closest('.hws-menu')) closeMenus(); if (!e.target.closest('.hws-fly') && !e.target.closest('[data-tool="shape"]') && !e.target.closest('[data-pmenu]')) closeFly(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$$('.hws-pop').every(p => p.hidden)) { closeMenus(); } if (R().classList.contains('props-open') && innerWidth < 1100 && $('.hws-modal').hidden) closeDrawer(); } });
   // inspector as a drawer on narrower screens
   function openDrawer(focus) { if (innerWidth >= 1100) return; R().classList.add('props-open'); $('[data-a="props"]').setAttribute('aria-expanded', 'true'); if (focus) { const f = $('.hws-props').querySelector('button, input, select, summary'); if (f) f.focus(); } }
