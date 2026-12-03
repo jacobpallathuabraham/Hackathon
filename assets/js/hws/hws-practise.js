@@ -108,7 +108,7 @@
   }
   H.practiceCheck = check;
   function checkOverlay(g, z, p) { const c = PR.lastCheck; if (!c || c.page !== p.id) return; c.res.forEach(r => { const [x0, , x1, y1] = H.bbox(r.gd, p), cx = (x0 + x1) / 2; g.font = `700 ${Math.max(11, 13 / z)}px ui-sans-serif, system-ui`; g.textAlign = 'center'; g.textBaseline = 'top';
-      if (!r.n) { g.fillStyle = 'rgba(120,120,120,.8)'; g.fillText(T('not written yet', 'لم يُكتب بعد'), cx, y1 + 2); return; }
+      if (!r.n) return; // guides you have not written on are simply left unmarked
       const good = r.r ? r.r.score >= 75 : r.cov > 0.75 && r.out < 0.2, s = r.r ? `${r.r.score}%` : `${Math.round(r.cov * 100)}% · ${Math.round(r.out * 100)}% ${T('out', 'خارج')}`; const w = g.measureText(s).width + 12 / z; g.fillStyle = good ? 'rgba(23,138,74,.95)' : 'rgba(196,122,0,.95)'; g.beginPath(); g.roundRect ? g.roundRect(cx - w / 2, y1 + 2, w, 18 / z + 4, 6 / z) : g.rect(cx - w / 2, y1 + 2, w, 18 / z + 4); g.fill(); g.fillStyle = '#fff'; g.fillText(s, cx, y1 + 4); }); }
 
   /* ---------- inspector ---------- */

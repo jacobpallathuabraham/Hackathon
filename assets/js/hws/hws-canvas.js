@@ -227,7 +227,7 @@
       drag = d.mode === 'angle' || d.mode === 'curve2' || d.mode === 'bez2' || d.mode === 'poly' ? d : null; needBase = needLive = true; tick();
     };
     function inPath(poly, p, frac) { const inside = (x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-      return items().filter(it => { if (it.lock || it.t === 'fn') return false; if (it.pts && it.t !== 'shape') { const n = it.pts.filter(q => inside(q[0], q[1])).length; return n / it.pts.length > frac; } const bb = H.bbox(it, p); return inside((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2); }).map(i => i.id); }
+      return items().filter(it => { if (it.lock || it.t === 'fn') return false; if (it.t === 'stroke' || it.t === 'erase') { const n = it.pts.filter(q => inside(q[0], q[1])).length; return n / it.pts.length > frac; } const bb = H.bbox(it, p); return inside((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2); }).map(i => i.id); }
     vp.addEventListener('pointerup', up); vp.addEventListener('pointercancel', e => { if (cur) { cur = null; pred = []; needLive = true; tick(); } up(e); });
     vp.addEventListener('pointerleave', () => { hoverPt = null; hoverHits = []; needLive = true; tick(); });
     vp.addEventListener('wheel', e => { e.preventDefault(); const r = vp.getBoundingClientRect(); if (api.onWheel && api.onWheel(e, S2W(e.clientX - r.left, e.clientY - r.top))) return; if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top); else { px -= e.deltaX; py -= e.deltaY; clampView(); changed(); } }, { passive: false });

@@ -11,6 +11,8 @@ test('expressions: precedence, implicit multiplication, functions, absolute valu
   near(v('x² − 3', 2), 1, 1e-9, 'unicode square and minus'); near(v('max(x, 2)', 1), 2); near(v('sin^2(x)+cos^2(x)', 0.7), 1);
 });
 test('expressions: parameters are found and bound; errors are friendly, never eval', () => {
+  const as = P.compile('a sin(x) + c'); assert.deepEqual(as.params, ['a', 'c'], 'a sin is a·sin, not arcsin'); near(as.f({ x: Math.PI / 2, a: 3, c: 1 }), 4);
+  near(P.compile('asin(0.5)').f({ x: 0 }), Math.PI / 6, 1e-12, 'asin without a space is arcsin'); near(P.compile('b cos x').f({ x: 0, b: 2 }), 2); near(P.compile('2 x + 1').f({ x: 3 }), 7);
   const c = P.compile('a x^2 + b x + c'); assert.deepEqual(c.params, ['a', 'b', 'c']); near(c.f({ x: 2, a: 1, b: -3, c: 2 }), 0);
   for (const bad of ['2x+', '(x+1', 'x)', 'x $ 2', '', 'sin']) assert.throws(() => P.compile(bad), P.ExprError, bad);
   assert.deepEqual(P.compile('alert(1)').params, ['a', 'e', 'l', 'r', 't'].filter(x => x !== 'e')); // letters become parameters (a·l·e·r·t·1), never code

@@ -236,6 +236,7 @@
   const bbCache = new WeakMap();
   const rotPts = (pts, c, a) => { const ca = Math.cos(a), sa = Math.sin(a); return pts.map(q => [c[0] + (q[0] - c[0]) * ca - (q[1] - c[1]) * sa, c[1] + (q[0] - c[0]) * sa + (q[1] - c[1]) * ca]); };
   function bboxRaw(it, page) {
+    if (H.bboxExtra && H.bboxExtra[it.t]) return H.bboxExtra[it.t](it, page); // section objects (graphs, science diagrams, guides) know their own bounds
     if (H.isBoxShape(it)) { const [x0, y0, x1, y1] = boxOf(it.pts), c = [(x0 + x1) / 2, (y0 + y1) / 2], pad = (it.w || 3) / 2 + 2; let q = rotPts([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], c, it.rot || 0); if (it.k === 'callout') q = q.concat(rotPts([[c[0] + (it.tail ? it.tail[0] : -(x1 - x0) * 0.3), c[1] + (it.tail ? it.tail[1] : (y1 - y0) / 2 + 40)]], c, it.rot || 0)); const b = HWSP.bboxOf(q); return [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]; }
     if (it.t === 'measure' && it.k === 'compass') { const r = Math.hypot(it.pts[1][0] - it.pts[0][0], it.pts[1][1] - it.pts[0][1]); return [it.pts[0][0] - r - 3, it.pts[0][1] - r - 3, it.pts[0][0] + r + 3, it.pts[0][1] + r + 3]; }
     if (it.t === 'shape' && it.k === 'leader') { mctx.font = `600 ${it.fs || 20}px ${FONTS[it.font] || FONTS.sans}`; const tw = mctx.measureText(it.text || '').width + 12, p = it.pts, right = p[1][0] >= p[0][0], fs = it.fs || 20; return HWSP.bboxOf([p[0], p[1], [p[1][0] + (right ? tw : -tw), p[1][1] - fs * 0.7], [p[1][0], p[1][1] + fs * 0.7]]).map((v, i) => v + (i < 2 ? -4 : 4)); }
@@ -245,7 +246,6 @@
     if (it.t === 'image') { const c = [it.x + it.w / 2, it.y + it.h / 2]; return HWSP.bboxOf(rotPts([[it.x, it.y], [it.x + it.w, it.y], [it.x + it.w, it.y + it.h], [it.x, it.y + it.h]], c, it.rot || 0)); }
     if (it.t === 'stamp') { const r = H.stampBox(it); return [it.x - r, it.y - r, it.x + r, it.y + r]; }
     if (it.t === 'fn') return [0, 0, page.w, page.h];
-    if (H.bboxExtra && H.bboxExtra[it.t]) return H.bboxExtra[it.t](it, page);
     return [0, 0, 0, 0];
   }
   H.bbox = (it, page) => { if (it.t === 'fn') return bboxRaw(it, page); let b = bbCache.get(it); if (!b) { b = bboxRaw(it, page); bbCache.set(it, b); } return b; };
@@ -266,13 +266,13 @@
   /* apply a similarity transform — map(x, y) → [x', y'], uniform scale factor and added rotation — returning a NEW item */
   H.transform = (it, map, scale = 1, rot = 0) => {
     const n = JSON.parse(JSON.stringify(it)); n.id = it.id;
+    if (H.transformExtra && H.transformExtra[n.t]) return H.transformExtra[n.t](n, map, scale, rot); // e.g. a graph's data points are maths coordinates, not page positions
     if (H.isBoxShape(n)) { const [x0, y0, x1, y1] = boxOf(n.pts), c = map((x0 + x1) / 2, (y0 + y1) / 2), hx = (x1 - x0) / 2 * scale, hy = (y1 - y0) / 2 * scale; n.pts = [[c[0] - hx, c[1] - hy], [c[0] + hx, c[1] + hy]]; n.rot = (n.rot || 0) + rot; if (n.tail) n.tail = [n.tail[0] * scale, n.tail[1] * scale]; if (n.fs) n.fs *= scale; if (n.cell) n.cell *= scale; return n; }
     if (n.pts) { n.pts = n.pts.map(p => { const q = map(p[0], p[1]); return [q[0], q[1]].concat(p.slice(2)); }); if (n.size) n.size *= scale; if (n.w && n.t === 'shape') n.w = Math.max(1, n.w * Math.sqrt(scale)); if (n.t === 'measure' && n.k === 'compass') n.a0 = (n.a0 || 0) + rot; }
     if (n.t === 'text') { const q = map(n.x, n.y); n.x = q[0]; n.y = q[1]; n.size *= scale; if (n.box) n.box *= scale; n.rot = (n.rot || 0) + rot; }
     if (n.t === 'note') { const q = map(n.x, n.y); n.x = q[0]; n.y = q[1]; n.w = (n.w || 220) * scale; n.h = (n.h || 150) * scale; n.size = (n.size || 20) * scale; n.rot = (n.rot || 0) + rot; }
     if (n.t === 'image') { const c = map(n.x + n.w / 2, n.y + n.h / 2); n.w *= scale; n.h *= scale; n.x = c[0] - n.w / 2; n.y = c[1] - n.h / 2; n.rot = (n.rot || 0) + rot; }
     if (n.t === 'stamp') { const q = map(n.x, n.y); n.x = q[0]; n.y = q[1]; n.s = (n.s || 1) * scale; n.rot = (n.rot || 0) + rot; }
-    if (H.transformExtra && H.transformExtra[n.t]) return H.transformExtra[n.t](n, map, scale, rot);
     return n;
   };
   H.resample = resample; H.smoothPath = smoothPath; H.arrowHead = arrowHead; H.textBlock = textBlock; H.fontOf = fontOf;

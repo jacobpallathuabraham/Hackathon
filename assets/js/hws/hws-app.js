@@ -107,7 +107,7 @@
   // flyout: the shape picker next to the rail
   function shapeFly(btn) { const f = $('.hws-fly'); if (!f.hidden && f.dataset.k === 'shape') return closeFly(); const r = btn.getBoundingClientRect(), sr = $('.hws-stage').getBoundingClientRect(); f.dataset.k = 'shape'; f.setAttribute('aria-label', T('Shapes', 'الأشكال'));
     f.innerHTML = `<div class="hws-fly__grid" role="radiogroup" aria-label="${T('Shapes', 'الأشكال')}">${SHAPES.map(([k, n]) => `<button type="button" role="radio" data-shape="${k}" aria-checked="${S.tool.shape === k}" title="${esc(T(...n))}">${ico(k)}<span>${esc(T(...n))}</span></button>`).join('')}</div>`;
-    f.style.top = Math.max(8, r.top - sr.top - 8) + 'px'; f.hidden = false; f.querySelector('[aria-checked="true"]') ? f.querySelector('[aria-checked="true"]').focus() : f.querySelector('button').focus(); }
+    f.style.top = Math.max(8, r.top - sr.top - 8) + 'px'; f.style.bottom = ''; f.style.left = ''; f.hidden = false; const fh = f.offsetHeight; if (r.top - sr.top - 8 + fh > sr.height - 8) f.style.top = Math.max(8, sr.height - fh - 8) + 'px'; f.querySelector('[aria-checked="true"]') ? f.querySelector('[aria-checked="true"]').focus() : f.querySelector('button').focus(); }
   function closeFly() { const f = $('.hws-fly'); if (f && !f.hidden) { f.hidden = true; f.innerHTML = ''; } }
   $('.hws-fly').addEventListener('click', e => { const b = e.target.closest('[data-shape]'); if (b) { S.tool.shape = b.dataset.shape; closeFly(); setTool('shape'); } });
   $('.hws-fly').addEventListener('keydown', e => { if (e.key === 'Escape') { closeFly(); $('[data-tool="shape"]').focus(); } });

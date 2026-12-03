@@ -25,13 +25,13 @@
   class ExprError extends Error { constructor(msg, at) { super(msg); this.at = at; } }
   function normalise(src) {
     return String(src == null ? '' : src).replace(/[−‒–—]/g, '-').replace(/[×·∙⋅]/g, '*').replace(/÷/g, '/').replace(/π/g, 'pi').replace(/√/g, 'sqrt').replace(/²/g, '^2').replace(/³/g, '^3')
-      .replace(/\*\*/g, '^').replace(/\s+/g, '').replace(/^(y|f\(x\)|g\(x\)|h\(x\))=/i, '');
+      .replace(/\*\*/g, '^').replace(/\s+/g, ' ').trim().replace(/^(y|f\(x\)|g\(x\)|h\(x\))\s*=\s*/i, ''); // spaces are kept as separators: "a sin x" is a·sin(x), "asin x" is arcsin(x)
   }
   // tokens: num, id, op, ( ) , |
   function lex(s) {
     const out = []; let i = 0;
     while (i < s.length) {
-      const c = s[i];
+      const c = s[i]; if (c === ' ') { i++; continue; }
       const num = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s.slice(i));
       if (num && /[\d.]/.test(c)) { out.push({ k: 'num', v: +num[0], at: i }); i += num[0].length; continue; }
       if (/[a-z]/i.test(c)) {
