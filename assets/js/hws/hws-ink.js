@@ -1,108 +1,171 @@
-/* ERLY Handwriting Studio (v53) — the ink engine and item renderer.
-
-   Strokes keep their raw input [x, y, pressure, time, tilt] plus whether the pressure was REAL (a stylus reporting it).
-   tilt is 0 (pen upright) … 1 (pen lying flat), only when the device reports it. At draw time the points are resampled
-   along a Catmull–Rom spline (smoothing is geometric, so no lag is added while writing unless the student turns the
-   stabiliser on). Each brush turns the same points into a different mark:
-     • outline brushes (fountain, ballpoint, ink brush, calligraphy, custom) build a filled polygon whose half-width at
-       every point comes from pressure (real, or simulated from speed when the device has none — and labelled so),
-       speed and taper; calligraphy uses a fixed, adjustable nib angle instead of the stroke normal;
-     • line brushes (fine liner, technical pen, marker, highlighter) stroke a smoothed path with their own caps, joins,
-       widths and blending (the highlighter multiplies, so the writing underneath stays readable);
-     • grain brushes (pencil, mechanical pencil, charcoal) scatter seeded micro-marks, so a pencil stroke re-renders
-       identically every time; tilting a real stylus widens and softens the pencil, like shading with the side of the lead;
-     • stamp brushes (soft brush, watercolour) build colour from many translucent dabs; watercolour adds a darker
-       pigment edge.
-   Shapes, text, notes, images, plotted functions, science components and measurements are drawn here too, so export
-   (PNG/SVG/PDF) uses exactly what is on screen. */
+/* ERLY Handwriting Studio (v54) — the ink engine and item renderer.
+   Strokes keep their raw input [x, y, pressure, time, tilt, azimuth] plus whether the pressure is REAL (a stylus
+   reporting it) and the zoom they were written at. Rendering (identical for the live stroke, the saved stroke,
+   thumbnails and exports) goes through hws-stroke.js — see the instrument notes below. Shapes, text, notes, images,
+   plotted functions, science components and measurements are drawn here too, so exports use exactly what is on screen. */
 (function () {
   'use strict';
   const H = window.HWS, T = H.T;
 
-  /* ---------- geometry ---------- */
-  function resample(pts, step) {
-    if (pts.length < 2) return pts.map(p => p.slice());
-    const out = [], P = i => pts[Math.max(0, Math.min(pts.length - 1, i))];
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2), d = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), n = Math.max(1, Math.ceil(d / step));
-      for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t;
-        const cr = (a, b, c, d2) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d2) * t2 + (-a + 3 * b - 3 * c + d2) * t3);
-        out.push([cr(p0[0], p1[0], p2[0], p3[0]), cr(p0[1], p1[1], p2[1], p3[1]), p1[2] + (p2[2] - p1[2]) * t, p1[3] + (p2[3] - p1[3]) * t, (p1[4] || 0) + ((p2[4] || 0) - (p1[4] || 0)) * t]); }
-    }
-    out.push(pts[pts.length - 1].slice()); return out;
-  }
-  function speeds(pts) { const v = []; let s = 0; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 2)], b = pts[i], dt = Math.max(1, (b[3] - a[3])), raw = Math.hypot(b[0] - a[0], b[1] - a[1]) / dt; s = i ? s + (raw - s) * 0.3 : raw; v.push(s); } return v; }
-  function rng(seed) { let s = 0; for (let i = 0; i < seed.length; i++) s = (s * 31 + seed.charCodeAt(i)) | 0; return () => { s = (s * 1664525 + 1013904223) | 0; return ((s >>> 0) % 100000) / 100000; }; }
-  const hexA = (hex, a) => { const h = String(hex || '#000').replace('#', ''), n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
-  H.hexA = hexA;
-
-  /* ---------- brushes ---------- */
-  // kind: outline | line | grain | stamp. press: how much pressure changes width. taper: [start, end] in px. desc: what makes it distinct.
+  /* ---------- v54 “Silk Ink” — instruments ----------
+     Every stroke goes through HWSS.prepare (clean → denoise → windowed speed → centripetal Catmull–Rom → arc-length
+     filters), then its instrument turns the samples into marks:
+       pen         variable-width round tip: a union of circle–circle hulls in ONE fill (smooth edges, round joins,
+                   no spikes at tight turns, no overlap darkening inside a stroke) — fountain, ballpoint, ink brush, custom;
+       line        constant width, stroked along the resampled centreline — fine liner (round), technical pen (square
+                   caps, mitred joins);
+       nib         a flat nib swept along the path (convex hulls of consecutive nib positions) — calligraphy: width
+                   depends on direction relative to the fixed nib angle, and never falls below the nib's thickness;
+       graphite    rendered offscreen at device resolution: a soft halo, then pressure-graded darkness (24 levels,
+                   painted so the firmest pressure wins — no banding, no accumulation), then a page-anchored graphite
+                   grain, composited with multiply so writing underneath stays visible — pencil grades, mechanical
+                   pencil, charcoal;
+       marker      round, chisel or broad felt tip in one fill, multiplied like dye;
+       highlighter a chisel tip in one translucent fill, blended with “darken” (light paper) so text underneath stays
+                   black and repeated highlighting does not turn muddy, or “screen” on a chalkboard;
+       soft        the stroke's shape blurred by the canvas shadow (GPU), so there are no dab spacings at all;
+       wash        watercolour: a body with a slightly irregular (noise-driven, deterministic) edge, a pigment rim and
+                   granulation, multiplied so layers deepen. */
+  const TAU = Math.PI * 2, SS = window.HWSS;
   const B = {
-    fountain: { name: ['Fountain pen', 'قلم حبر'], kind: 'outline', w: 1.1, min: 0.22, press: 1.15, speed: 0.35, taper: [6, 12], nib: 0.3, desc: ['Flowing ink: thicker when slow or pressed, fine on fast strokes, tapered ends.', 'حبر متدفق'] },
-    ballpoint: { name: ['Ballpoint', 'قلم جاف'], kind: 'outline', w: 0.6, min: 0.85, press: 0.2, speed: 0.05, taper: [1, 3], alphaPress: 0.18, desc: ['Even, controlled line; light pressure gives slightly paler ink.', 'خط منتظم'] },
-    fineliner: { name: ['Fine liner', 'قلم رفيع'], kind: 'line', w: 0.7, cap: 'round', desc: ['Uniform width and crisp edges for notes and labels.', 'عرض ثابت'] },
-    technical: { name: ['Technical pen', 'قلم فني'], kind: 'line', w: 0.55, cap: 'butt', join: 'miter', desc: ['Exact constant width with square ends and sharp corners — for diagrams.', 'عرض دقيق'] },
-    pencil: { name: ['Pencil', 'قلم رصاص'], kind: 'grain', w: 1.1, dens: 3, alpha: 0.28, tone: 0.82, desc: ['Graphite grain; tilt a stylus to shade with the side.', 'حبيبات الجرافيت'] },
-    mechanical: { name: ['Mechanical pencil', 'قلم رصاص ميكانيكي'], kind: 'grain', w: 0.6, dens: 4, alpha: 0.38, tone: 0.75, desc: ['Fine, even graphite for working out — set the lead size with Size.', 'رصاص دقيق'] },
-    calligraphy: { name: ['Calligraphy pen', 'قلم خط'], kind: 'outline', w: 2.2, min: 0.12, press: 0.3, speed: 0.1, taper: [2, 4], fixedNib: true, desc: ['A flat nib at a fixed angle: thick and thin depend on direction.', 'سن مسطح'] },
-    marker: { name: ['Marker', 'قلم عريض'], kind: 'line', w: 2.8, cap: 'round', alpha: 0.9, desc: ['Bold, slightly translucent colour with even coverage.', 'لون عريض'] },
-    highlighter: { name: ['Highlighter', 'قلم تمييز'], kind: 'line', w: 6, cap: 'butt', alpha: 0.36, blend: 'multiply', desc: ['Transparent and multiplied, so writing underneath stays readable.', 'شفاف'] },
-    brush: { name: ['Ink brush', 'فرشاة حبر'], kind: 'outline', w: 2.2, min: 0.12, press: 1.5, speed: 0.55, taper: [14, 22], desc: ['Expressive width from pressure and speed, with long tapers.', 'فرشاة معبرة'] },
-    airbrush: { name: ['Soft brush', 'فرشاة ناعمة'], kind: 'stamp', w: 4, alpha: 0.05, spacing: 0.25, soft: true, desc: ['Soft edges that build up gradually where strokes overlap.', 'حواف ناعمة'] },
-    watercolour: { name: ['Watercolour', 'ألوان مائية'], kind: 'stamp', w: 3.2, alpha: 0.035, spacing: 0.18, blob: true, desc: ['Translucent washes with a darker pigment edge; layers deepen.', 'ألوان شفافة'] },
-    charcoal: { name: ['Charcoal', 'فحم'], kind: 'grain', w: 2.4, dens: 5, alpha: 0.2, tone: 0.9, streak: true, desc: ['Rough, streaky dark marks for sketching.', 'خشن'] },
-    custom: { name: ['Custom pen', 'قلم مخصص'], kind: 'outline', w: 1, min: 0.4, press: 0.8, speed: 0.3, taper: [6, 10], desc: ['Your own width, pressure, speed response, taper and nib.', 'قلمك الخاص'] }
+    fountain: { name: ['Fountain pen', 'قلم حبر'], kind: 'pen', w: 1.15, min: 0.34, press: 1, gamma: 1.35, speed: 0.16, taper: [1, 1.8], nib: 0.3, nibAngle: 35, desc: ['Flowing ink from a slightly italic nib: swells with pressure, fine on cross-strokes, tapered ends.', 'حبر متدفق من سن مائل قليلاً.'] },
+    ballpoint: { name: ['Ballpoint', 'قلم جاف'], kind: 'pen', w: 0.62, min: 0.84, press: 0.3, gamma: 1, speed: 0.04, taper: [0.3, 0.6], density: true, desc: ['Even, controlled line with clean edges; firm pressure gives slightly richer ink.', 'خط منتظم بحواف نظيفة.'] },
+    fineliner: { name: ['Fine liner', 'قلم رفيع'], kind: 'line', w: 0.72, cap: 'round', desc: ['Perfectly even width with round ends — for notes and labels.', 'عرض ثابت تماماً.'] },
+    technical: { name: ['Technical pen', 'قلم فني'], kind: 'line', w: 0.55, cap: 'butt', join: 'miter', desc: ['Exact constant width, square ends and sharp corners — for diagrams.', 'عرض دقيق وزوايا حادة.'] },
+    pencil: { name: ['Pencil', 'قلم رصاص'], kind: 'graphite', w: 1.05, grade: 'HB', desc: ['Graphite with real tooth: darker with pressure; tilt the stylus to shade. Grades HB, 2B, 4B and sketch.', 'جرافيت بملمس حقيقي.'] },
+    mechanical: { name: ['Mechanical pencil', 'قلم رصاص ميكانيكي'], kind: 'graphite', w: 0.58, grade: 'mech', desc: ['A thin, even, precise graphite line for working out.', 'خط رصاص رفيع ودقيق.'] },
+    calligraphy: { name: ['Calligraphy pen', 'قلم خط'], kind: 'nib', w: 2.3, thick: 0.11, press: 0.25, nibAngle: 45, desc: ['A flat nib at a fixed angle: thick and thin come from the direction of each stroke.', 'سن مسطح بزاوية ثابتة.'] },
+    marker: { name: ['Marker', 'قلم عريض'], kind: 'marker', w: 2.8, alpha: 0.86, desc: ['Felt tip with even, saturated colour — round, chisel or broad.', 'رأس لباد بلون مشبع.'] },
+    highlighter: { name: ['Highlighter', 'قلم تمييز'], kind: 'highlighter', w: 6, alpha: 0.4, desc: ['A translucent chisel tip that keeps the writing underneath crisp and readable.', 'رأس شفاف يحافظ على وضوح الكتابة.'] },
+    brush: { name: ['Ink brush', 'فرشاة حبر'], kind: 'pen', w: 2.3, min: 0.1, press: 1.4, gamma: 1.15, speed: 0.45, taper: [2.4, 4], desc: ['Expressive width from pressure and speed, with long natural tapers.', 'عرض معبر وأطراف مستدقة.'] },
+    airbrush: { name: ['Soft brush', 'فرشاة ناعمة'], kind: 'soft', w: 4, alpha: 0.55, desc: ['Continuous soft edges with no dab marks; colour builds where strokes overlap.', 'حواف ناعمة متصلة.'] },
+    watercolour: { name: ['Watercolour', 'ألوان مائية'], kind: 'wash', w: 3.4, alpha: 0.68, desc: ['A translucent wash with a pigment rim and soft granulation; layers deepen.', 'غسلة شفافة بحافة صبغية.'] },
+    charcoal: { name: ['Charcoal', 'فحم'], kind: 'graphite', w: 2.4, grade: 'charcoal', desc: ['Rich, dark, streaky marks for sketching.', 'علامات داكنة خشنة.'] },
+    custom: { name: ['Custom pen', 'قلم مخصص'], kind: 'pen', w: 1, min: 0.4, press: 0.8, gamma: 1.2, speed: 0.3, taper: [1.2, 1.8], desc: ['Your own width, pressure, speed response, taper and nib.', 'قلمك الخاص.'] }
   };
   H.BRUSHES = B;
   H.brushName = k => T(...B[k].name); H.brushDesc = k => T(...(B[k].desc || ['', '']));
+  // graphite grades: darkness range, grain (page units per texture pixel, amount of paper tooth), halo, width, pressure range
+  const GRADES = {
+    HB: { name: 'HB', d: [0.5, 0.78], grain: [0.34, 0.42, 11], halo: 0.18, haloA: 0.3, w: 1, press: 0.6 },
+    '2B': { name: '2B', d: [0.62, 0.88], grain: [0.42, 0.36, 12], halo: 0.28, haloA: 0.34, w: 1.15, press: 0.75 },
+    '4B': { name: '4B', d: [0.74, 0.97], grain: [0.6, 0.32, 13], halo: 0.4, haloA: 0.4, w: 1.4, press: 0.85 },
+    sketch: { name: T('Sketch', 'رسم'), d: [0.42, 0.8], grain: [0.7, 0.46, 14], halo: 0.7, haloA: 0.26, w: 1.9, press: 0.9 },
+    mech: { name: 'mech', d: [0.56, 0.8], grain: [0.24, 0.3, 15], halo: 0.05, haloA: 0.25, w: 1, press: 0.35 },
+    charcoal: { name: 'charcoal', d: [0.76, 0.98], grain: [1, 0.5, 16, 1], halo: 0.5, haloA: 0.45, w: 1, press: 0.9 }
+  };
+  H.GRADES = GRADES;
+  const rgb = hex => { const h = String(hex || '#000').replace('#', ''), n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const tint = (c, d) => `rgb(${Math.round(255 - d * (255 - c[0]))},${Math.round(255 - d * (255 - c[1]))},${Math.round(255 - d * (255 - c[2]))})`; // white → colour, for multiply compositing
+  const scaleOf = g => { const m = g.getTransform ? g.getTransform() : null; return m ? Math.hypot(m.a, m.b) || 1 : 1; };
+  const nominal = (it, b) => it.size * b.w;
 
-  function widths(item, R, b) {
-    const s = item.size, o = item.opt || {}, press = o.press != null ? o.press : b.press, min = o.min != null ? o.min : b.min, sp = o.speed != null ? o.speed : (b.speed || 0), V = speeds(R), n = R.length;
-    let acc = 0; const lens = [0]; for (let i = 1; i < n; i++) { acc += Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]); lens.push(acc); }
-    const [t0, t1] = (o.taper != null ? [o.taper, o.taper * 1.6] : b.taper || [0, 0]);
-    return R.map((p, i) => { const pr = item.pr ? p[2] : 0.5 + 0.5 * (1 - Math.min(1, V[i] / 1.6)) * 0.6; // simulated: slower = heavier
-      let w = s * b.w * (min + (1 - min) * Math.min(1, pr * press + (1 - press) * 0.5));
-      w *= 1 - sp * Math.min(1, V[i] / 2.2);
-      const ta = t0 ? Math.min(1, (lens[i] + 1) / t0) : 1, tb = t1 ? Math.min(1, (acc - lens[i] + 1) / t1) : 1; w *= Math.sqrt(Math.min(ta, tb));
-      if (b.nib) { const a = Math.atan2(R[Math.min(n - 1, i + 1)][1] - R[Math.max(0, i - 1)][1], R[Math.min(n - 1, i + 1)][0] - R[Math.max(0, i - 1)][0]); w *= 1 - b.nib + b.nib * Math.abs(Math.sin(a - 0.6)) * 1.2; }
-      return Math.max(0.35, w / 2); });
-  }
-  // the filled outline of an outline-brush stroke, as a closed polygon (used for drawing AND for vector SVG export)
-  function outlinePoly(item, b) {
-    const R = resample(item.pts, Math.max(0.8, item.size * 0.25)); if (!R.length) return null;
-    const hw = widths(item, R, b), n = R.length;
-    if (n === 1 || (n < 4 && Math.hypot(R[n - 1][0] - R[0][0], R[n - 1][1] - R[0][1]) < 1)) { const r = Math.max(hw[0], item.size * b.w * 0.45), out = []; for (let k = 0; k < 16; k++) out.push([R[0][0] + Math.cos(k * Math.PI / 8) * r, R[0][1] + Math.sin(k * Math.PI / 8) * r]); return out; }
-    const nibA = b.fixedNib ? -((item.opt && item.opt.nib != null ? item.opt.nib : 45) * Math.PI / 180) : null;
-    const L = [], Rt = [];
-    for (let i = 0; i < n; i++) { let nx, ny;
-      if (nibA != null) { nx = Math.cos(nibA); ny = Math.sin(nibA); }
-      else { const a = R[Math.max(0, i - 1)], c = R[Math.min(n - 1, i + 1)], dx = c[0] - a[0], dy = c[1] - a[1], d = Math.hypot(dx, dy) || 1; nx = -dy / d; ny = dx / d; }
-      L.push([R[i][0] + nx * hw[i], R[i][1] + ny * hw[i]]); Rt.push([R[i][0] - nx * hw[i], R[i][1] - ny * hw[i]]); }
-    const cap = (c, from, r, dir) => { const a0 = Math.atan2(from[1] - c[1], from[0] - c[0]), out = []; for (let k = 1; k < 8; k++) { const a = a0 - dir * k * Math.PI / 8; out.push([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]); } return out; };
-    let poly = L.slice(); if (nibA == null) poly = poly.concat(cap(R[n - 1], L[n - 1], hw[n - 1], 1));
-    poly = poly.concat(Rt.slice().reverse()); if (nibA == null) poly = poly.concat(cap(R[0], Rt[0], hw[0], 1));
-    return poly;
-  }
-  H.outlinePoly = (item) => { const b = B[item.brush]; return b && b.kind === 'outline' ? outlinePoly(item, b) : null; };
-  function outline(g, item, b) { const poly = outlinePoly(item, b); if (!poly) return; g.beginPath(); poly.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.fill(); }
-  function smoothPath(g, pts) { if (pts.length < 3) { g.moveTo(pts[0][0], pts[0][1]); g.lineTo((pts[1] || pts[0])[0] + 0.01, (pts[1] || pts[0])[1]); return; } g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; g.quadraticCurveTo(pts[i][0], pts[i][1], mx, my); } const l = pts[pts.length - 1]; g.lineTo(l[0], l[1]); }
+  // the prepared geometry of an item, cached per item object (items are immutable; the live stroke is re-prepared each frame)
+  const prepCache = new WeakMap();
+  function geom(it, b) { let G = prepCache.get(it); if (G && G.n0 === it.pts.length) return G;
+    const W = nominal(it, b) * (b.kind === 'graphite' ? (GRADES[(it.opt && it.opt.grade) || b.grade] || GRADES.HB).w : 1);
+    G = SS.prepare(it.pts, { step: b.kind === 'pen' || b.kind === 'nib' || b.kind === 'line' ? SS.clamp(W * 0.3, 0.4, 2) : SS.clamp(W * 0.5, 0.5, 3), /* wide, soft-edged instruments: capsule hulls keep the outline exact at a coarser spacing */ zoom: it.z || 1, sigma: (1.1 + (it.sm || 0) * 5) / Math.sqrt(it.z || 1), pL: Math.max(4, W * 1.4), vL: Math.max(8, W * 2.5) }); G.n0 = it.pts.length; G.W = W; prepCache.set(it, G); return G; }
+  // simulated pressure for devices without it — clearly a function of speed, never presented as real
+  const simP = v => 0.62 - 0.26 * SS.smooth((v - 0.15) / 1.7);
+  function radii(it, b, G, sc) {
+    const o = it.opt || {}, W = G.W, min = o.min != null ? o.min : b.min, press = o.press != null ? o.press : b.press, gamma = b.gamma || 1, sp = o.speed != null ? o.speed : b.speed || 0;
+    const nib = b.nib || (o.nib != null ? 0.3 : 0), nibA = ((o.nib != null ? o.nib : b.nibAngle) || 0) * Math.PI / 180, A = nib ? SS.tangents(G, W * 1.5) : null;
+    const t0 = (o.taper != null ? o.taper : (b.taper || [0, 0])[0] * W), t1 = (o.taper != null ? o.taper * 1.6 : (b.taper || [0, 0])[1] * W), R = new Array(G.n);
+    for (let i = 0; i < G.n; i++) { const p = it.pr ? G.p[i] : simP(G.v[i]), pe = SS.clamp(p * press + (1 - press) * 0.5, 0, 1);
+      let w = W * (min + (1 - min) * Math.pow(pe, gamma)) * (1 - sp * SS.smooth((G.v[i] - 0.4) / 2.6));
+      if (nib) w *= 1 - nib + nib * (0.55 + 0.45 * Math.abs(Math.sin(A[i] - nibA)));
+      w *= SS.taper(G.s[i], G.len, t0, t1, 0.16); R[i] = w / 2; }
+    SS.slopeLimit(R, G.s, 0.22); const rmin = 0.42 / sc; for (let i = 0; i < G.n; i++) if (R[i] < rmin) R[i] = rmin; // never thinner than ~1 device pixel
+    return R; }
+  // round-tip geometry: circles + circle–circle hulls, appended to the current path (one fill = a clean union)
+  function capsules(g, X, Y, R, n) { for (let i = 0; i < n; i++) { g.moveTo(X[i] + R[i], Y[i]); g.arc(X[i], Y[i], R[i], 0, TAU); }
+    for (let i = 0; i < n - 1; i++) { const q = SS.hull2(X[i], Y[i], R[i], X[i + 1], Y[i + 1], R[i + 1]); if (q) { g.moveTo(q[0][0], q[0][1]); g.lineTo(q[1][0], q[1][1]); g.lineTo(q[2][0], q[2][1]); g.lineTo(q[3][0], q[3][1]); } } }
+  // flat-nib geometry: the convex hull of the nib at consecutive positions
+  function nibSweep(g, X, Y, Hl, Wt, ang, n, round) { let prev = SS.nibPoly(X[0], Y[0], Hl[0], Wt, ang, round); if (n === 1) { poly(g, SS.convexHull(prev)); return; }
+    for (let i = 1; i < n; i++) { const cur = SS.nibPoly(X[i], Y[i], Hl[i], Wt, ang, round); poly(g, SS.convexHull(prev.concat(cur))); prev = cur; } }
+  const poly = (g, P) => { if (!P.length) return; g.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) g.lineTo(P[i][0], P[i][1]); }; // no closePath: fill() closes every subpath, and closePath is O(path) in Chromium (quadratic over thousands of subpaths)
+  // a reusable scratch canvas for offscreen instruments (graphite, watercolour) — never reallocated per stroke
+  const scratch = document.createElement('canvas'), sx = scratch.getContext('2d');
+  function offscreen(g, bb) { const m = g.getTransform(), sc = Math.hypot(m.a, m.b), cw = g.canvas.width, ch = g.canvas.height;
+    let x0 = Math.floor(bb[0] * m.a + m.e), y0 = Math.floor(bb[1] * m.d + m.f), x1 = Math.ceil(bb[2] * m.a + m.e), y1 = Math.ceil(bb[3] * m.d + m.f);
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(cw, x1); y1 = Math.min(ch, y1); const w = x1 - x0, h = y1 - y0; if (w <= 0 || h <= 0) return null;
+    if (scratch.width < w || scratch.height < h) { scratch.width = Math.max(scratch.width, w); scratch.height = Math.max(scratch.height, h); }
+    sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalCompositeOperation = 'source-over'; sx.globalAlpha = 1; sx.clearRect(0, 0, w, h); sx.setTransform(m.a, m.b, m.c, m.d, m.e - x0, m.f - y0); return { x0, y0, w, h, sc }; }
+  function blit(g, o, op, mode) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = op; g.globalCompositeOperation = mode; g.drawImage(scratch, 0, 0, o.w, o.h, o.x0, o.y0, o.w, o.h); g.restore(); }
+  // deterministic texture tiles (generated once), applied anchored to the PAGE so they never shift between live, final and zoom
+  const tiles = {};
+  function tile(key, make) { if (tiles[key]) return tiles[key]; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), im = x.createImageData(128, 128);
+    for (let y = 0; y < 128; y++) for (let xx = 0; xx < 128; xx++) { const a = make(xx, y), k = (y * 128 + xx) * 4; im.data[k] = im.data[k + 1] = im.data[k + 2] = 255; im.data[k + 3] = Math.round(SS.clamp(a, 0, 1) * 255); }
+    x.putImageData(im, 0, 0); return (tiles[key] = c); }
+  // graphite tooth: where the paper's grain stays white — fine and medium octaves of tileable noise plus per-pixel tooth
+  const grainTile = (amt, seed, streak) => tile('g' + amt + seed + (streak ? 's' : ''), (x, y) => { const k = streak ? 0.25 : 1, h = SS.hash(x, y, seed + 3), n1 = SS.tileNoise(x / 4 * k, y / 4, 32 * k, seed), n2 = SS.tileNoise(x / 16 * k, y / 16, 8 * k, seed + 7); const v = 0.45 * h + 0.35 * n1 + 0.2 * n2; return SS.smooth((v - (1 - amt)) / 0.35) * 0.75; });
+  const pattern = (ctx, tileCanvas, unit) => { const pt = ctx.createPattern(tileCanvas, 'repeat'); if (pt.setTransform && window.DOMMatrix) pt.setTransform(new DOMMatrix([unit, 0, 0, unit, 0, 0])); return pt; };
+
   function strokeItem(g, item, dark) {
-    const b = B[item.brush] || B.fountain, col = item.color, op = item.opacity == null ? 1 : item.opacity;
+    const b = B[item.brush] || B.fountain, col = item.color || '#1c1b19', op = item.opacity == null ? 1 : item.opacity, o = item.opt || {};
+    if (!item.pts || !item.pts.length) return;
+    const G = geom(item, b), sc = scaleOf(g), X = G.x, Y = G.y, n = G.n;
     g.save();
-    if (b.kind === 'outline') { const alpha = b.alphaPress ? 1 - b.alphaPress * (1 - (item.pts[0] || [0, 0, 0.5])[2]) : 1; g.fillStyle = hexA(col, op * alpha); outline(g, item, b); }
-    else if (b.kind === 'line') { g.strokeStyle = hexA(col, op * (b.alpha || 1)); g.lineWidth = item.size * b.w; g.lineCap = b.cap; g.lineJoin = b.join || 'round'; if (b.blend) g.globalCompositeOperation = dark ? 'screen' : b.blend; g.beginPath(); smoothPath(g, item.pts.length > 2 ? resample(item.pts, 2) : item.pts); g.stroke(); }
-    else if (b.kind === 'grain') { const R = resample(item.pts, 0.7), r = rng(item.id), V = speeds(R); g.fillStyle = hexA(col, op * b.alpha * b.tone);
-      R.forEach((p, i) => { const pr = item.pr ? p[2] : 0.55, tilt = p[4] || 0, w = item.size * b.w * (0.45 + 0.75 * pr) * (1 - 0.25 * Math.min(1, V[i] / 2)) * (1 + 1.6 * tilt), dens = Math.round(b.dens * (1 + tilt * 1.5)), soft = 1 - tilt * 0.45;
-        for (let k = 0; k < dens; k++) { const a = r() * 6.283, d = Math.sqrt(r()) * w * 0.6; if (b.streak) { g.save(); g.translate(p[0] + Math.cos(a) * d, p[1] + Math.sin(a) * d); g.rotate(r() * 0.6); g.globalAlpha = (0.5 + r() * 0.5) * soft; g.fillRect(-w * 0.25, -0.45, w * 0.5, 0.9); g.restore(); } else { g.globalAlpha = (0.45 + r() * 0.55) * soft; g.fillRect(p[0] + Math.cos(a) * d, p[1] + Math.sin(a) * d, 0.9 + r() * 0.8, 0.9 + r() * 0.8); } } }); }
-    else if (b.kind === 'stamp') { const R = resample(item.pts, Math.max(1, item.size * b.w * b.spacing)), r = rng(item.id);
-      R.forEach(p => { const pr = item.pr ? p[2] : 0.6, rad = item.size * b.w * (0.6 + 0.6 * pr);
-        if (b.soft) { const gr = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], rad); gr.addColorStop(0, hexA(col, op * b.alpha * 1.6)); gr.addColorStop(1, hexA(col, 0)); g.fillStyle = gr; g.beginPath(); g.arc(p[0], p[1], rad, 0, 7); g.fill(); }
-        else { g.fillStyle = hexA(col, op * b.alpha); for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(p[0] + (r() - 0.5) * rad * 0.35, p[1] + (r() - 0.5) * rad * 0.35, rad * (0.75 + r() * 0.3), rad * (0.65 + r() * 0.3), r() * 3, 0, 7); g.fill(); } } });
-      if (b.blob) { g.globalCompositeOperation = 'source-over'; g.strokeStyle = hexA(col, op * 0.08); g.lineWidth = Math.max(1, item.size * 0.4); g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); smoothPath(g, R); g.stroke(); } }
+    if (b.kind === 'pen') { const R = radii(item, b, G, sc); let a = op;
+      if (b.density && item.pr) { let m = 0; for (let i = 0; i < n; i++) m += G.p[i]; a *= 0.84 + 0.16 * SS.clamp(m / n * 1.6, 0, 1); } // ballpoint: firmer writing deposits richer ink
+      g.fillStyle = hexA(col, a); g.beginPath(); capsules(g, X, Y, R, n); g.fill('nonzero'); }
+    else if (b.kind === 'line') { const w = Math.max(nominal(item, b), 0.9 / sc); g.strokeStyle = hexA(col, op); g.lineWidth = w; g.lineCap = b.cap; g.lineJoin = b.join || 'round'; g.miterLimit = 2.5;
+      if (n === 1) { g.fillStyle = hexA(col, op); g.beginPath(); if (b.cap === 'round') g.arc(X[0], Y[0], w / 2, 0, TAU); else g.rect(X[0] - w / 2, Y[0] - w / 2, w, w); g.fill(); }
+      else { g.beginPath(); g.moveTo(X[0], Y[0]); for (let i = 1; i < n; i++) g.lineTo(X[i], Y[i]); g.stroke(); } }
+    else if (b.kind === 'nib') { const W = nominal(item, b), ang = -((o.nib != null ? o.nib : b.nibAngle) * Math.PI / 180), press = o.press != null ? o.press : b.press, Hl = new Array(n);
+      for (let i = 0; i < n; i++) { const p = item.pr ? G.p[i] : simP(G.v[i]); Hl[i] = W / 2 * (1 - press + press * SS.clamp(p * 1.6, 0.3, 1.3)) * SS.taper(G.s[i], G.len, W * 0.4, W * 0.6, 0.55); }
+      SS.slopeLimit(Hl, G.s, 0.3); g.fillStyle = hexA(col, op); g.beginPath(); nibSweep(g, X, Y, Hl, Math.max(W * b.thick / 2, 0.45 / sc), ang, n, false); g.fill('nonzero'); }
+    else if (b.kind === 'marker') { const tip = o.tip || 'round', W = nominal(item, b) * (tip === 'broad' ? 1.7 : 1), ang = -((o.angle != null ? o.angle : 35) * Math.PI / 180), Wt = W * 0.17;
+      const Rr = X.map((_, i) => W / 2 * (item.pr ? 0.93 + 0.07 * G.p[i] : 1)), shape = (c, k) => { c.beginPath(); if (tip === 'chisel') nibSweep(c, X, Y, Rr.map(r => r * k), Wt * k, ang, n, true); else capsules(c, X, Y, Rr.map(r => r * k), n); };
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < n; i++) { x0 = Math.min(x0, X[i] - W); y0 = Math.min(y0, Y[i] - W); x1 = Math.max(x1, X[i] + W); y1 = Math.max(y1, Y[i] + W); }
+      const os = offscreen(g, [x0, y0, x1, y1]); if (os) { sx.fillStyle = hexA(col, 1); shape(sx, 1); sx.fill('nonzero'); // felt tip: ink pools slightly at the edges, so the centre is a touch lighter
+        sx.globalCompositeOperation = 'destination-out'; sx.globalAlpha = 0.09; shape(sx, 0.72); sx.fill('nonzero'); blit(g, os, op * b.alpha, dark ? 'source-over' : 'multiply'); } }
+    else if (b.kind === 'highlighter') { const W = nominal(item, b), Hl = X.map(() => W / 2); g.fillStyle = hexA(col, 1); g.beginPath(); nibSweep(g, X, Y, Hl, W * 0.16, -((o.angle != null ? o.angle : 90) * Math.PI / 180), n, true);
+      g.globalAlpha = op * (dark ? 0.55 : b.alpha); g.globalCompositeOperation = dark ? 'screen' : 'darken'; g.fill('nonzero'); }
+    else if (b.kind === 'soft') { const R = radii(item, Object.assign({}, b, { min: 0.5, press: 0.6, gamma: 1, taper: [0.6, 0.8] }), G, sc), OFF = 1e5, dx = OFF / sc; let mr = 0; for (let i = 0; i < n; i++) mr += R[i]; mr /= n;
+      g.shadowColor = hexA(col, op * b.alpha); g.shadowBlur = Math.max(1, mr * sc * 0.95); g.shadowOffsetX = OFF; g.shadowOffsetY = 0; g.fillStyle = '#000'; g.beginPath(); capsules(g, X.map(x => x - dx), Y, R.map(r => r * 0.72), n); g.fill('nonzero'); }
+    else if (b.kind === 'wash') { const R0 = radii(item, Object.assign({}, b, { min: 0.55, press: 0.7, gamma: 1, taper: [0.5, 0.7] }), G, sc), R = R0.map((r, i) => r * (0.9 + 0.22 * SS.fbm1(G.s[i] / 22, (item.id || 'w').length * 31 + 7)));
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < n; i++) { x0 = Math.min(x0, X[i] - R[i]); y0 = Math.min(y0, Y[i] - R[i]); x1 = Math.max(x1, X[i] + R[i]); y1 = Math.max(y1, Y[i] + R[i]); }
+      const os = offscreen(g, [x0 - 2, y0 - 2, x1 + 2, y1 + 2]); if (os) { sx.fillStyle = hexA(col, 1); sx.beginPath(); capsules(sx, X, Y, R, n); sx.fill();
+        sx.globalCompositeOperation = 'destination-out'; sx.globalAlpha = 0.32; sx.beginPath(); capsules(sx, X, Y, R.map(r => r * 0.74), n); sx.fill(); // the pigment rim
+        sx.globalAlpha = 0.5; sx.fillStyle = pattern(sx, grainTile(0.35, 21, false), 0.9); sx.fillRect(x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4); // granulation
+        blit(g, os, op * b.alpha, dark ? 'source-over' : 'multiply'); } }
+    else if (b.kind === 'graphite') graphite(g, item, b, G, sc, col, op, dark);
     g.restore();
   }
+  function graphite(g, item, b, G, sc, col, op, dark) {
+    const o = item.opt || {}, gr = GRADES[o.grade || b.grade] || GRADES.HB, X = G.x, Y = G.y, n = G.n, c = rgb(col), W = G.W, R = new Array(n), D = new Array(n);
+    for (let i = 0; i < n; i++) { const p = item.pr ? G.p[i] : simP(G.v[i]), tilt = G.tilt[i] || 0, pe = SS.clamp(p * gr.press + (1 - gr.press) * 0.5, 0, 1);
+      R[i] = W / 2 * (0.72 + 0.42 * pe) * (1 + 2.2 * tilt) * SS.taper(G.s[i], G.len, W * 0.6, W * 1.2, 0.35); D[i] = (gr.d[0] + (gr.d[1] - gr.d[0]) * pe) * (1 - 0.42 * tilt); }
+    SS.slopeLimit(R, G.s, 0.25); const rmin = 0.45 / sc; for (let i = 0; i < n; i++) if (R[i] < rmin) R[i] = rmin;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, md = 0; const hf = 1 + gr.halo; for (let i = 0; i < n; i++) { const r = R[i] * hf; x0 = Math.min(x0, X[i] - r); y0 = Math.min(y0, Y[i] - r); x1 = Math.max(x1, X[i] + r); y1 = Math.max(y1, Y[i] + r); md += D[i]; } md /= n;
+    const os = offscreen(g, [x0 - 1, y0 - 1, x1 + 1, y1 + 1]); if (!os) return;
+    // 1 · a soft halo where the side of the lead brushes the paper
+    if (gr.halo > 0.05) { let mr = 0; for (let i = 0; i < n; i++) mr += R[i]; mr /= n; const OFF = 1e5, dx = OFF / sc; // one blurred pass (the shape is drawn far away; only its blurred shadow lands here): a true soft falloff, never a band
+      sx.save(); sx.shadowColor = tint(c, Math.min(1, md * gr.haloA * 1.6)); sx.shadowBlur = Math.max(1, mr * gr.halo * sc * 1.6); sx.shadowOffsetX = OFF; sx.shadowOffsetY = 0; sx.fillStyle = '#000'; sx.beginPath(); capsules(sx, X.map(x => x - dx), Y, R.map(r => r * (1 + gr.halo * 0.35)), n); sx.fill(); sx.restore(); }
+    // 2 · pressure-graded darkness: 24 levels painted lightest first, so each pixel keeps the firmest pressure that passed over it
+    const LV = 24, lv = D.map(d => Math.round(SS.clamp(d, 0, 1) * LV)), used = [...new Set(lv)].sort((a, b2) => a - b2);
+    for (const q of used) { sx.fillStyle = tint(c, q / LV); sx.beginPath(); for (let i = 0; i < n; i++) { if (lv[i] !== q) continue; sx.moveTo(X[i] + R[i], Y[i]); sx.arc(X[i], Y[i], R[i], 0, TAU); if (i < n - 1 && lv[i + 1] <= q) { const h = SS.hull2(X[i], Y[i], R[i], X[i + 1], Y[i + 1], R[i + 1]); if (h) poly(sx, h); } if (i > 0 && lv[i - 1] < q) { const h = SS.hull2(X[i - 1], Y[i - 1], R[i - 1], X[i], Y[i], R[i]); if (h) poly(sx, h); } } sx.fill(); }
+    // 3 · the paper's tooth shows through the graphite (page-anchored texture), more so for light pressure
+    sx.globalCompositeOperation = 'source-atop'; sx.globalAlpha = 0.9 - md * 0.45; sx.fillStyle = pattern(sx, grainTile(gr.grain[1], gr.grain[2], gr.grain[3]), gr.grain[0]); sx.fillRect(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2);
+    blit(g, os, item.opacity == null ? 1 : item.opacity, dark ? 'source-over' : 'multiply');
+  }
   H.strokeItem = strokeItem;
+  H.strokeBlend = (item, dark) => { const b = B[item.brush] || {}; if (dark) return b.kind === 'highlighter' ? 'screen' : 'normal'; return b.kind === 'highlighter' ? 'darken' : (b.kind === 'graphite' || b.kind === 'marker' || b.kind === 'wash') ? 'multiply' : 'normal'; };
+  // vector export of the same geometry (SVG): round-tip and nib instruments as filled paths, line instruments as
+  // stroked polylines; graphite, soft brush and watercolour return null (they are embedded as images)
+  H.strokeSVG = (it, fmt) => { const b = B[it.brush] || B.fountain, f = v => v.toFixed(2), op = it.opacity == null ? 1 : it.opacity; if (!it.pts || !it.pts.length) return '';
+    const G = geom(it, b), X = G.x, Y = G.y, n = G.n, d = [];
+    const circ = (x, y, r) => d.push(`M${f(x + r)} ${f(y)}A${f(r)} ${f(r)} 0 1 1 ${f(x - r)} ${f(y)}A${f(r)} ${f(r)} 0 1 1 ${f(x + r)} ${f(y)}Z`), pl = P => d.push('M' + P.map(q => f(q[0]) + ' ' + f(q[1])).join('L') + 'Z');
+    if (b.kind === 'pen' || (b.kind === 'marker' && (it.opt || {}).tip !== 'chisel')) { const R = b.kind === 'pen' ? radii(it, b, G, 3) : X.map(() => nominal(it, b) * ((it.opt || {}).tip === 'broad' ? 1.7 : 1) / 2); for (let i = 0; i < n; i++) circ(X[i], Y[i], R[i]); for (let i = 0; i < n - 1; i++) { const q = SS.hull2(X[i], Y[i], R[i], X[i + 1], Y[i + 1], R[i + 1]); if (q) pl(q); }
+      const a = b.kind === 'marker' ? op * b.alpha : op; return `<path d="${d.join('')}" fill="${it.color}" fill-opacity="${a.toFixed(3)}" fill-rule="nonzero"${b.kind === 'marker' ? ' style="mix-blend-mode:multiply"' : ''}/>`; }
+    if (b.kind === 'line') return `<polyline points="${X.map((x, i) => f(x) + ',' + f(Y[i])).join(' ')}" fill="none" stroke="${it.color}" stroke-opacity="${op}" stroke-width="${f(nominal(it, b))}" stroke-linecap="${b.cap === 'butt' ? 'butt' : 'round'}" stroke-linejoin="${b.join || 'round'}" stroke-miterlimit="2.5"/>`;
+    return null; };
+  // resampled centreline [x, y, p, t] — used by exports and analysis
+  function resample(pts) { const G = SS.prepare(pts, { step: 1.5 }); return G.x.map((x, i) => [x, G.y[i], G.p[i], G.t[i]]); }
+  function smoothPath(g, pts) { if (pts.length < 3) { g.moveTo(pts[0][0], pts[0][1]); g.lineTo((pts[1] || pts[0])[0] + 0.01, (pts[1] || pts[0])[1]); return; } g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; g.quadraticCurveTo(pts[i][0], pts[i][1], mx, my); } const l = pts[pts.length - 1]; g.lineTo(l[0], l[1]); }
+  const hexA = (hex, a) => { const c = rgb(hex); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
+  H.hexA = hexA;
 
   /* ---------- the safe expression compiler (hws-pure.js; never eval) ---------- */
   H.expr = src => { const c = HWSP.fx(src); return c.f; };
@@ -240,7 +303,7 @@
     if (H.isBoxShape(it)) { const [x0, y0, x1, y1] = boxOf(it.pts), c = [(x0 + x1) / 2, (y0 + y1) / 2], pad = (it.w || 3) / 2 + 2; let q = rotPts([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], c, it.rot || 0); if (it.k === 'callout') q = q.concat(rotPts([[c[0] + (it.tail ? it.tail[0] : -(x1 - x0) * 0.3), c[1] + (it.tail ? it.tail[1] : (y1 - y0) / 2 + 40)]], c, it.rot || 0)); const b = HWSP.bboxOf(q); return [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]; }
     if (it.t === 'measure' && it.k === 'compass') { const r = Math.hypot(it.pts[1][0] - it.pts[0][0], it.pts[1][1] - it.pts[0][1]); return [it.pts[0][0] - r - 3, it.pts[0][1] - r - 3, it.pts[0][0] + r + 3, it.pts[0][1] + r + 3]; }
     if (it.t === 'shape' && it.k === 'leader') { mctx.font = `600 ${it.fs || 20}px ${FONTS[it.font] || FONTS.sans}`; const tw = mctx.measureText(it.text || '').width + 12, p = it.pts, right = p[1][0] >= p[0][0], fs = it.fs || 20; return HWSP.bboxOf([p[0], p[1], [p[1][0] + (right ? tw : -tw), p[1][1] - fs * 0.7], [p[1][0], p[1][1] + fs * 0.7]]).map((v, i) => v + (i < 2 ? -4 : 4)); }
-    if (it.pts) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; it.pts.forEach(p => { if (p[0] < x0) x0 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[0] > x1) x1 = p[0]; if (p[1] > y1) y1 = p[1]; }); const tilt = it.t === 'stroke' && (H.BRUSHES[it.brush] || {}).kind === 'grain' ? 2.6 : 1, pad = (it.size || it.w || 3) * ((H.BRUSHES[it.brush] || {}).w || 1) * tilt / 2 + (it.label ? 30 : 2) + (it.k === 'angle' ? 70 : 0); return [x0 - pad, y0 - pad, x1 + pad, y1 + pad]; }
+    if (it.pts) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; it.pts.forEach(p => { if (p[0] < x0) x0 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[0] > x1) x1 = p[0]; if (p[1] > y1) y1 = p[1]; }); const kd = it.t === 'stroke' ? (H.BRUSHES[it.brush] || {}).kind : '', tilt = kd === 'graphite' ? 4.8 : kd === 'soft' ? 2.4 : kd === 'wash' ? 1.4 : kd === 'marker' ? 1.8 : 1, pad = (it.size || it.w || 3) * ((H.BRUSHES[it.brush] || {}).w || 1) * tilt / 2 + (it.label ? 30 : 2) + (it.k === 'angle' ? 70 : 0); return [x0 - pad, y0 - pad, x1 + pad, y1 + pad]; }
     if (it.t === 'text') { const [w, h] = H.textSize(it), c = [it.x, it.y]; return HWSP.bboxOf(rotPts([[it.x, it.y], [it.x + w, it.y], [it.x + w, it.y + h], [it.x, it.y + h]], c, it.rot || 0)); }
     if (it.t === 'note') return [it.x - 4, it.y - 4, it.x + (it.w || 220) + 4, it.y + (it.h || 150) + 8];
     if (it.t === 'image') { const c = [it.x + it.w / 2, it.y + it.h / 2]; return HWSP.bboxOf(rotPts([[it.x, it.y], [it.x + it.w, it.y], [it.x + it.w, it.y + it.h], [it.x, it.y + it.h]], c, it.rot || 0)); }

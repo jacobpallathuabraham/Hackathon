@@ -54,23 +54,38 @@
       bg.setTransform(1, 0, 0, 1, 0, 0); bg.clearRect(0, 0, base.width, base.height);
       bg.save(); bg.shadowColor = 'rgba(0,0,0,.22)'; bg.shadowBlur = 28 * dpr; bg.shadowOffsetY = 8 * dpr; bg.fillStyle = H.paperBg(p.paper, p.paperOpt); bg.fillRect(ox, oy, p.w * s, p.h * s); bg.restore();
       bg.save(); bg.translate(ox, oy); bg.scale(s, s); bg.beginPath(); bg.rect(0, 0, p.w, p.h); bg.clip(); H.drawPaper(bg, p, s); bg.restore();
-      if (lay.width !== base.width || lay.height !== base.height) { lay.width = base.width; lay.height = base.height; } const g = lay.getContext('2d');
+      if (lay.width !== base.width || lay.height !== base.height) { lay.width = base.width; lay.height = base.height; }
       const hidden = new Set(drag && (drag.mode === 'move' || drag.mode === 'scale' || drag.mode === 'rotate' || drag.mode === 'vertex') ? sel : []);
-      p.layers.forEach(L => { if (!L.visible) return; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, lay.width, lay.height); g.setTransform(s, 0, 0, s, ox, oy); g.save(); g.beginPath(); g.rect(0, 0, p.w, p.h); g.clip();
+      // A layer at full opacity with no pixel-eraser marks is painted straight onto the page, so multiply / darken
+      // instruments (pencil, marker, highlighter, watercolour) blend with the paper exactly as they do while drawing.
+      // Other layers keep their own offscreen image (needed for layer opacity and for erasing only that layer).
+      topCache = null; const topL = p.layers.filter(l => l.visible).pop();
+      p.layers.forEach(L => { if (!L.visible) return; const direct = isDirect(L), g = direct ? bg : lay.getContext('2d'); if (!direct) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, lay.width, lay.height); } g.save(); g.setTransform(s, 0, 0, s, ox, oy); g.beginPath(); g.rect(0, 0, p.w, p.h); g.clip();
         // only items inside the visible part of the page are drawn
         const vx0 = -ox / s, vy0 = -oy / s, vx1 = vx0 + base.width / s, vy1 = vy0 + base.height / s;
         L.items.forEach(it => { if (hidden.has(it.id)) return; const bb = H.bbox(it, p); if (bb[2] < vx0 || bb[0] > vx1 || bb[3] < vy0 || bb[1] > vy1) return; H.render(g, it, p, { dark: H.paperDark(p.paper), redraw: () => { needBase = true; tick(); } }); });
-        g.restore(); bg.globalAlpha = L.opacity == null ? 1 : L.opacity; bg.drawImage(lay, 0, 0); bg.globalAlpha = 1; });
+        g.restore(); if (!direct) { if (L === topL) { /* keep what is under the top layer, and the top layer's own image, so a new stroke can be added exactly without a full redraw */
+            if (under.width !== base.width || under.height !== base.height) { under.width = base.width; under.height = base.height; } const u = under.getContext('2d'); u.setTransform(1, 0, 0, 1, 0, 0); u.clearRect(0, 0, under.width, under.height); u.drawImage(base, 0, 0); topCache = L.id; }
+          bg.globalAlpha = L.opacity == null ? 1 : L.opacity; bg.drawImage(lay, 0, 0); bg.globalAlpha = 1; } });
       stats.full++; stats.lastMs = performance.now() - t0;
     }
+    const under = document.createElement('canvas'); let topCache = null;
+    function isDirect(L) { return (L.opacity == null || L.opacity >= 1) && !L.items.some(i => i.t === 'erase'); }
     // a finished stroke on the top layer is painted onto the existing page image instead of redrawing everything
-    function drawFast() { const t0 = performance.now(), it = fastItem, p = page(), s = zoom * dpr, L = H.layer(p); fastItem = null; bg.save(); bg.setTransform(s, 0, 0, s, px * dpr, py * dpr); bg.beginPath(); bg.rect(0, 0, p.w, p.h); bg.clip(); bg.globalAlpha = L.opacity == null ? 1 : L.opacity; H.render(bg, it, p, { dark: H.paperDark(p.paper), redraw: () => { needBase = true; tick(); } }); bg.restore(); stats.fast++; stats.lastMs = performance.now() - t0; }
+    // (only for a directly painted layer — then the result is identical to a full redraw)
+    function drawFast() { const t0 = performance.now(), it = fastItem, p = page(), s = zoom * dpr, L = H.layer(p); fastItem = null; bg.save(); bg.setTransform(s, 0, 0, s, px * dpr, py * dpr); bg.beginPath(); bg.rect(0, 0, p.w, p.h); bg.clip(); const opts = { dark: H.paperDark(p.paper), redraw: () => { needBase = true; tick(); } };
+      if (isDirect(L)) H.render(bg, it, p, opts);
+      else if (topCache === L.id) { /* a translucent layer, or one with pixel-eraser marks: add the stroke to the layer's own image and recomposite it over what is underneath — identical to a full redraw */
+        const g = lay.getContext('2d'); g.save(); g.setTransform(s, 0, 0, s, px * dpr, py * dpr); g.beginPath(); g.rect(0, 0, p.w, p.h); g.clip(); H.render(g, it, p, opts); g.restore(); bg.setTransform(1, 0, 0, 1, 0, 0); bg.globalCompositeOperation = 'copy'; bg.drawImage(under, 0, 0); bg.globalCompositeOperation = 'source-over'; bg.globalAlpha = L.opacity == null ? 1 : L.opacity; bg.drawImage(lay, 0, 0); }
+      else { bg.restore(); drawBase(); return; }
+      bg.restore(); stats.fast++; stats.lastMs = performance.now() - t0; }
     /* ---------- live: what is moving ---------- */
     const ACC = '#3446d4';
     function drawLive() {
       needLive = false; const p = page(); lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, live.width, live.height); const s = zoom * dpr; lg.setTransform(s, 0, 0, s, px * dpr, py * dpr);
       const px1 = 1 / zoom;
       if (hoverHits.length) { lg.save(); lg.globalAlpha = 0.55; hoverHits.forEach(it => { const bb = H.bbox(it, p); lg.strokeStyle = '#d23a2a'; lg.lineWidth = 2 * px1; lg.setLineDash([4 * px1, 3 * px1]); lg.strokeRect(bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1]); }); lg.restore(); }
+      const blend = cur && cur.t === 'stroke' && isDirect(H.layer(p)) ? H.strokeBlend(cur, H.paperDark(p.paper)) : 'normal'; if (live.style.mixBlendMode !== blend) live.style.mixBlendMode = blend === 'normal' ? '' : blend; // the live stroke blends with the page exactly as the committed one will
       if (cur) { const show = pred.length ? Object.assign({}, cur, { pts: cur.pts.concat(pred) }) : cur; if (cur.t === 'erase') { lg.strokeStyle = 'rgba(200,60,60,.35)'; lg.lineWidth = cur.size; lg.lineCap = 'round'; lg.lineJoin = 'round'; lg.beginPath(); show.pts.forEach((q, i) => (i ? lg.lineTo(q[0], q[1]) : lg.moveTo(q[0], q[1]))); lg.stroke(); } else { lg.save(); lg.globalAlpha = H.layer(p).opacity == null ? 1 : H.layer(p).opacity; H.render(lg, show, p, { dark: H.paperDark(p.paper) }); lg.restore(); } }
       preview.forEach(it => { lg.save(); lg.globalAlpha = 0.85; H.render(lg, it, p, {}); lg.restore(); });
       if (drag && drag.preview) H.render(lg, drag.preview, p, {});
@@ -136,12 +151,12 @@
     /* ---------- pointer input ---------- */
     function sample(e) { const r = vp.getBoundingClientRect(); const [x, y] = S2W(e.clientX - r.left, e.clientY - r.top); let pr = e.pressure; if (e.pointerType === 'pen' && pr > 0 && pr !== 0.5) cur.pr = true; if (!(pr > 0)) pr = 0.5;
       let tilt = 0; if (e.pointerType === 'pen') { if (e.altitudeAngle != null && e.altitudeAngle < Math.PI / 2 - 0.01) tilt = 1 - e.altitudeAngle / (Math.PI / 2); else if (e.tiltX || e.tiltY) tilt = Math.min(1, Math.hypot(e.tiltX || 0, e.tiltY || 0) / 90); if (tilt > 0.02) cur.tl = true; }
-      return [x, y, pr, e.timeStamp || performance.now(), +tilt.toFixed(3)]; }
+      const az = e.pointerType === 'pen' && e.azimuthAngle != null ? +e.azimuthAngle.toFixed(3) : 0;
+      return [x, y, pr, e.timeStamp || performance.now(), +tilt.toFixed(3), az]; }
     function addPts(e) { const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; (evs.length ? evs : [e]).forEach(ev => { const q = sample(ev);
         if (cur.ruler) { const o = onRulerEdge(cur.ruler, q[0], q[1]); q[0] = o[0]; q[1] = o[1]; }
-        const st = tool().stab || 0; if (st > 0 && cur.pts.length && !cur.ruler) { const l = cur.pts[cur.pts.length - 1], k = 1 - st * 0.85; q[0] = l[0] + (q[0] - l[0]) * k; q[1] = l[1] + (q[1] - l[1]) * k; }
         const l = cur.pts[cur.pts.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.25 / zoom) cur.pts.push(q); });
-      pred = e.getPredictedEvents && !(tool().stab > 0) && !cur.ruler ? e.getPredictedEvents().slice(0, 2).map(ev => sample(ev)) : []; needLive = true; tick(); }
+      pred = e.getPredictedEvents && !cur.ruler ? e.getPredictedEvents().slice(0, 2).map(ev => sample(ev)) : []; needLive = true; tick(); }
     const cap = id => { try { vp.setPointerCapture(id); } catch (err) { /* synthetic or finished pointer */ } };
     vp.addEventListener('pointerdown', e => {
       vp.focus({ preventScroll: true }); if (api.onAnyDown) api.onAnyDown();
@@ -155,7 +170,7 @@
       if (H.layer(p).locked && t.id !== 'pick' && t.id !== 'select' && t.id !== 'lasso') { api.toast && api.toast(T('This layer is locked. Unlock it in Layers, or choose another layer.', 'هذه الطبقة مقفلة. افتحها من الطبقات أو اختر طبقة أخرى.')); return; }
       cap(e.pointerId); e.preventDefault();
       if (api.onToolDown && api.onToolDown(t, x, y, e)) return; // a section (Graph, Science…) may handle the press itself
-      if (t.id === 'pen' || t.id === 'erasePix') { cur = t.id === 'pen' ? { t: 'stroke', id: H.uid('s'), brush: t.brush, color: t.color, size: t.size, opacity: t.opacity, opt: Object.assign({}, t.opt), pr: false, pts: [], ruler: rulerSnap(x, y) } : { t: 'erase', id: H.uid('e'), size: t.size * 6, pts: [] }; addPts(e); api.onInk && api.onInk(); return; }
+      if (t.id === 'pen' || t.id === 'erasePix') { cur = t.id === 'pen' ? { t: 'stroke', id: H.uid('s'), brush: t.brush, color: t.color, size: t.size, opacity: t.opacity, opt: Object.assign({}, t.opt), pr: false, z: +zoom.toFixed(3), sm: t.stab || 0, pts: [], ruler: rulerSnap(x, y) } : { t: 'erase', id: H.uid('e'), size: t.size * 6, pts: [] }; addPts(e); api.onInk && api.onInk(); return; }
       if (t.id === 'eraser') { const m = t.eraseMode || 'stroke'; if (m === 'area') { drag = { mode: 'areaErase', path: [[x, y]] }; return; } drag = { mode: 'erase', any: false, last: [x, y], m }; eraseAt(x, y); return; }
       if (t.id === 'shape') { if (t.shape === 'poly') return polyClick(x, y, e.detail); if (drag && (drag.mode === 'curve2' || drag.mode === 'bez2')) { finishCurve(); return; } if (t.shape === 'free') { drag = { mode: 'free', path: [[x, y]] }; return; } drag = { mode: 'shape', a: [x, y], preview: null }; return; }
       if (t.id === 'select') { const bb = sel.length && selBox(), one = sel.length === 1 && byId(sel[0]);
@@ -228,7 +243,7 @@
     };
     function inPath(poly, p, frac) { const inside = (x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
       return items().filter(it => { if (it.lock || it.t === 'fn') return false; if (it.t === 'stroke' || it.t === 'erase') { const n = it.pts.filter(q => inside(q[0], q[1])).length; return n / it.pts.length > frac; } const bb = H.bbox(it, p); return inside((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2); }).map(i => i.id); }
-    vp.addEventListener('pointerup', up); vp.addEventListener('pointercancel', e => { if (cur) { cur = null; pred = []; needLive = true; tick(); } up(e); });
+    vp.addEventListener('pointerup', up); vp.addEventListener('pointercancel', e => { if (cur && !(cur.t === 'stroke' && cur.pts.length >= 2)) { cur = null; pred = []; needLive = true; tick(); } up(e); });
     vp.addEventListener('pointerleave', () => { hoverPt = null; hoverHits = []; needLive = true; tick(); });
     vp.addEventListener('wheel', e => { e.preventDefault(); const r = vp.getBoundingClientRect(); if (api.onWheel && api.onWheel(e, S2W(e.clientX - r.left, e.clientY - r.top))) return; if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top); else { px -= e.deltaX; py -= e.deltaY; clampView(); changed(); } }, { passive: false });
     vp.addEventListener('contextmenu', e => e.preventDefault());
