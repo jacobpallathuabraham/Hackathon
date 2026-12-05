@@ -547,16 +547,27 @@
   /* v50: "Your journey" — a stage in the hall's own palette: the games to continue (each with its world orb) and the
      achievements as medals with progress rings. Achievements still reward taking part only. */
   const medal = (ic, on, p) => { const C = 2 * Math.PI * 30, A = window.GMART; return `<span class="gx-medal${on ? ' is-on' : ''}" aria-hidden="true"><svg viewBox="0 0 72 72"><circle class="gx-medal__track" cx="36" cy="36" r="30"/>${p > 0 ? `<circle class="gx-medal__arc" cx="36" cy="36" r="30" stroke-dasharray="${(C * p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 36 36)"/>` : ''}</svg><span class="gx-medal__disc">${A ? A.icon(ic) : ''}</span></span>`; };
+  /* v55 "Your journey": only what really happened on this device — no streaks, no deadlines, nothing that nags */
   function journey() {
     const recent = db.sessions.slice(-4).reverse(), B = badges(), got = B.filter(b => b[4]).length, A = window.GMART, C = 2 * Math.PI * 26;
-    const next = B.filter(b => !b[4]).sort((a, b) => b[5][0] - a[5][0])[0];
-    return `<section class="gm-journey gx-journey" aria-labelledby="gxJourneyT">
-      <header class="gx-journey__head"><div><p class="gx-jk">${T('Your journey', 'رحلتك')}</p><h2 id="gxJourneyT">${recent.length ? T('Welcome back', 'مرحبًا بعودتك') : T('Your first game is waiting', 'لعبتك الأولى بانتظارك')}</h2>
-        <p class="gx-jsub">${next ? `${T('Closest medal', 'أقرب وسام')}: <b>${L(next[2])}</b> — ${L(next[3]).toLowerCase()} (${next[5][1]})` : T('Every medal earned — wonderful practice!', 'نلت كل الأوسمة — تدريب رائع!')}</p></div>
+    const next = B.filter(b => !b[4]).sort((a, b) => b[5][0] - a[5][0])[0], P = played();
+    const xp = xpTotal(), lv = levelOf(xp), pct = lv.to ? Math.round((xp - lv.from) / (lv.to - lv.from) * 100) : 100;
+    const areasSeen = SKILLS.filter(k => inCat(k).some(g => P.has(g.id))).length, subs = SUBJ.filter(k => inCat(k).length), subsSeen = subs.filter(k => inCat(k).some(g => P.has(g.id))).length;
+    const solved = Object.keys(db.solved).length, all = GAMES.filter(g => g.studio).reduce((a, g) => a + missionTotal(g.id), 0), pbs = Object.values(db.best).filter(b => b.pb > 0).length;
+    const sugg = recommended().filter(id => !recentIds().slice(0, 1).includes(id)).slice(0, 3).map(id => GAMES.find(g => g.id === id)).filter(Boolean);
+    const stat = (n, of, label) => `<div class="ax-stat"><dt>${label}</dt><dd><b>${n}</b>${of != null ? `<i>/ ${of}</i>` : ''}</dd>${of ? `<i class="ax-bar" style="--pc:${Math.round(n / of * 100)}%" aria-hidden="true"></i>` : ''}</div>`;
+    return `<section class="gm-journey gx-journey ax-journey" id="axJourney" aria-labelledby="gxJourneyT">
+      <header class="gx-journey__head"><div><p class="gx-jk ax-k">${T('Your journey', 'رحلتك')}</p><h2 id="gxJourneyT" class="ax-h2">${recent.length ? T('Where you have been', 'أين وصلت') : T('Your journey starts with any game', 'رحلتك تبدأ بأي لعبة')}</h2>
+        <p class="gx-jsub">${recent.length ? T('Kept only on this device. Play when you like — nothing here expires or counts against you.', 'يُحفظ على هذا الجهاز فقط. العب متى شئت — لا شيء هنا ينتهي أو يُحسب ضدك.') : T('Nothing to show yet, and that is fine. What you play is kept only on this device.', 'لا شيء بعد، ولا بأس. ما تلعبه يُحفظ على هذا الجهاز فقط.')}</p></div>
         <div class="gx-total" role="img" aria-label="${got} ${T('of', 'من')} ${B.length} ${T('medals earned', 'أوسمة')}"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" class="gx-total__track"/>${got ? `<circle cx="30" cy="30" r="26" class="gx-total__arc" stroke-dasharray="${(C * got / B.length).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 30 30)"/>` : ''}</svg><span><b>${got}</b>/${B.length}<small>${T('medals', 'أوسمة')}</small></span></div></header>
+      <div class="ax-jtop">
+        <dl class="ax-stats">${stat(P.size, GAMES.length, T('Games played', 'ألعاب لُعبت'))}${stat(areasSeen, SKILLS.length, T('Skill areas explored', 'مجالات مستكشفة'))}${stat(subsSeen, subs.length, T('Subjects explored', 'مواد مستكشفة'))}${stat(solved, all, T('Missions solved', 'مهمات محلولة'))}${stat(pbs, null, T('Personal bests beaten', 'أرقام شخصية'))}</dl>
+        <div class="gs-dk gs-dk--lv ax-level"><p class="gs-dk__k ax-k">${T('Your level', 'مستواك')}</p><h3>${esc(lv.name)}</h3><i class="gs-meter" style="--p:${pct}%" aria-hidden="true"></i><p class="gs-dk__s">${lv.to ? `${xp} / ${lv.to} XP · ${T('next', 'التالي')}: ${esc(lv.nextName)}` : `${xp} XP · ${T('top level', 'أعلى مستوى')}`}</p><p class="gs-dk__note">${T('XP comes from solving missions for the first time, finishing games and beating your own best — never from repeating the same thing.', 'تأتي النقاط من حل المهمات لأول مرة وإنهاء الألعاب وتجاوز أفضل نتائجك.')}</p></div>
+      </div>
       <div class="gx-journey__grid">
-      <div class="gm-recent"><h3 class="gx-jh3">${T('Continue playing', 'تابع اللعب')}</h3>${recent.length ? `<ul>${recent.map(x => { const g = GAMES.find(y => y.id === x.g); return g ? `<li><button type="button" class="gx-cont-card" data-play="${g.id}" aria-label="${esc(T('Play again', 'العب مجددًا') + ': ' + L(g.title))}">${A ? A.mark(g.cat) : ''}<span class="gx-cc__t"><b>${L(g.title)}</b><small>${L(CATS[g.cat])} · ${x.n} ${x.n === 1 ? T('round', 'جولة') : T('rounds', 'جولات')} · ${ago(x.at)}</small></span><span class="gx-cc__go" aria-hidden="true">${A ? A.icon('play') : '▶'}</span></button></li>` : ''; }).join('')}</ul>` : `<p class="gx-empty">${T('Nothing yet — pick any game below. Your activity is kept only on this device.', 'لا شيء بعد — اختر أي لعبة أدناه. يُحفظ نشاطك على هذا الجهاز فقط.')}</p>`}</div>
-      <div class="gm-badges"><h3 class="gx-jh3">${T('Medals', 'الأوسمة')} <small>${got} ${T('of', 'من')} ${B.length}</small></h3><ul>${B.map(([id, ic, t, d, on, p]) => `<li class="${on ? 'is-on' : ''}" data-badge="${id}">${medal(ic, on, p[0])}<span class="gx-mt"><b>${L(t)}</b><small>${L(d)}</small><em>${on ? T('Earned', 'نلته') : p[1]}</em></span></li>`).join('')}<li class="gx-note" aria-hidden="true"><span>${T('Medals are for taking part — never for scores, speed or rank.', 'الأوسمة للمشاركة — لا للنتائج أو السرعة أو الترتيب.')}</span></li></ul></div>
+      <div class="gm-recent"><h3 class="gx-jh3">${T('Recently played', 'لُعبت مؤخرًا')}</h3>${recent.length ? `<ul>${recent.map(x => { const g = GAMES.find(y => y.id === x.g); return g ? `<li><button type="button" class="gx-cont-card" data-play="${g.id}" aria-label="${esc(T('Play again', 'العب مجددًا') + ': ' + L(g.title))}">${A ? A.mark(g.cat) : ''}<span class="gx-cc__t"><b>${L(g.title)}</b><small>${L(CATS[g.cat])} · ${x.n} ${x.n === 1 ? T('round', 'جولة') : T('rounds', 'جولات')} · ${ago(x.at)}</small></span><span class="gx-cc__go" aria-hidden="true">${A ? A.icon('play') : '▶'}</span></button></li>` : ''; }).join('')}</ul>` : `<p class="gx-empty">${T('Nothing yet — pick any game above. Your activity is kept only on this device.', 'لا شيء بعد — اختر أي لعبة أعلاه. يُحفظ نشاطك على هذا الجهاز فقط.')}</p>`}</div>
+        ${sugg.length ? `<div class="ax-suggs">` +  `<h3 class="gx-jh3 ax-sugg__h">${recent.length ? T('You might enjoy next', 'قد تستمتع بها لاحقًا') : T('Good places to start', 'بدايات جيدة')}</h3><ul class="ax-sugg">${sugg.map(g => `<li><button type="button" class="ax-sugg__b" data-play="${g.id}" style="--c:${CATS[g.cat][2]}">${A ? A.mark(g.cat) : ''}<span><b>${L(g.title)}</b><small>${L(CATS[g.cat])} · ~${g.mins} min</small></span></button></li>`).join('')}</ul></div>` : ''}
+      <div class="gm-badges"><h3 class="gx-jh3">${T('Achievements', 'الإنجازات')} <small>${got} ${T('of', 'من')} ${B.length}</small></h3>${next ? `<p class="ax-nextm">${T('Closest', 'الأقرب')}: <b>${L(next[2])}</b> — ${L(next[3]).toLowerCase()} (${next[5][1]})</p>` : ''}<ul>${B.map(([id, ic, t, d, on, p]) => `<li class="${on ? 'is-on' : ''}" data-badge="${id}">${medal(ic, on, p[0])}<span class="gx-mt"><b>${L(t)}</b><small>${L(d)}</small><em>${on ? T('Earned', 'نلته') : p[1]}</em></span></li>`).join('')}<li class="gx-note" aria-hidden="true"><span>${T('Achievements are for taking part — never for scores, speed or rank.', 'الإنجازات للمشاركة — لا للنتائج أو السرعة أو الترتيب.')}</span></li></ul></div>
       </div>
     </section>`;
   }
@@ -594,7 +605,8 @@
     return list; }
   const stars = n => `<span class="gs-rate" aria-label="${T('Challenge', 'التحدي')} ${n} / 3">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
   function cardsHTML(list) {
-    if (!list.length) return `<div class="gs-none"><p>${T('No games match these filters.', 'لا ألعاب تطابق هذه المرشحات.')}</p><button type="button" class="gs-btn" data-clearf>${T('Clear filters', 'امسح المرشحات')}</button></div>`;
+    if (!list.length) { const v = db.settings.view || 'all', why = query ? T(`Nothing matches “${esc(query)}”. Try a subject (“physics”) or a skill (“memory”).`, `لا شيء يطابق «${esc(query)}».`) : v === 'continue' ? T('You have not played anything yet — when you do, it waits for you here.', 'لم تلعب شيئًا بعد — ستجده هنا عندما تلعب.') : v === 'done' ? T('Nothing completed yet. Finish a game, or every mission of a subject game at your level, and it appears here.', 'لا شيء مكتمل بعد.') : v === 'new' ? T('You have tried every new game.', 'جرّبت كل الألعاب الجديدة.') : T('No games match these filters.', 'لا ألعاب تطابق هذه المرشحات.');
+      return `<div class="gs-none"><p>${why}</p><button type="button" class="gs-btn" data-clearf>${T('Clear filters', 'امسح المرشحات')}</button></div>`; }
     return `<div class="gm-grid">${list.map((g, i) => { const st = stats(g.id), tot = missionTotal(g.id), sv = solvedIn(g.id); return `<article class="gm-card${g.studio ? ' gm-card--studio' : ''}" style="--c:${CATS[g.cat][2]};--i:${i}" data-g="${g.id}">
           <div class="gm-art" aria-hidden="true">${ART[g.id]}${g.isNew && !st.n ? `<span class="gs-new">${T('New', 'جديد')}</span>` : ''}</div>
           <div class="gm-card__body">
@@ -605,26 +617,107 @@
             <div class="gm-foot"><button type="button" class="gm-play" data-play="${g.id}" aria-label="${esc(T('Play', 'العب') + ' ' + L(g.title))}">${T('Play', 'العب')} <span aria-hidden="true">→</span></button>${spark(st.acc)}</div>
           </div>
         </article>`; }).join('')}</div>`; }
-  function deck() {
-    const dy = daily(), xp = xpTotal(), lv = levelOf(xp), pct = lv.to ? Math.round((xp - lv.from) / (lv.to - lv.from) * 100) : 100, B = badges(), got = B.filter(b => b[4]).length, solved = Object.keys(db.solved).length, all = Object.keys(MISSIONS).length;
-    const last = recentIds()[0], lg = last && GAMES.find(g => g.id === last), pick = lg || GAMES.find(g => g.id === recommended()[0]);
-    return `<section class="gs-deck" aria-label="${T('Today in the studio', 'اليوم في الاستوديو')}">
-      <article class="gs-dk gs-dk--daily" style="--c:${CATS[dy.g.cat][2]}"><div class="gs-dk__art" aria-hidden="true">${ART[dy.g.id]}</div><div class="gs-dk__b"><p class="gs-dk__k">${T('Today’s challenge', 'تحدي اليوم')} · ${L(CATS[dy.g.cat])}</p><h3>${L(dy.g.title)}</h3><p>${esc(dy.m.prompt)}</p>
-        ${dy.done ? `<p class="gs-dk__done">✓ ${T('Completed today — a new one tomorrow.', 'أُنجز اليوم — تحدٍّ جديد غدًا.')}</p>` : ''}<button type="button" class="gs-btn gs-btn--primary" data-daily="${dy.g.id}:${dy.m.id}">${dy.done ? T('Play it again', 'العبه مجددًا') : T('Start the challenge', 'ابدأ التحدي')} <span aria-hidden="true">→</span></button></div></article>
-      <article class="gs-dk gs-dk--lv"><p class="gs-dk__k">${T('Your level', 'مستواك')}</p><h3>${esc(lv.name)}</h3><i class="gs-meter" style="--p:${pct}%" aria-hidden="true"></i><p class="gs-dk__s">${lv.to ? `${xp} / ${lv.to} XP · ${T('next', 'التالي')}: ${esc(lv.nextName)}` : `${xp} XP · ${T('top level', 'أعلى مستوى')}`}</p>
-        <dl><div><dt>${T('Missions solved', 'مهمات محلولة')}</dt><dd>${solved}<i>/${all}</i></dd></div><div><dt>${T('Medals', 'أوسمة')}</dt><dd>${got}<i>/${B.length}</i></dd></div><div><dt>${T('Games tried', 'ألعاب')}</dt><dd>${new Set(db.sessions.map(x => x.g)).size}<i>/${GAMES.length}</i></dd></div></dl>
-        <p class="gs-dk__note">${T('XP comes from solving missions for the first time, finishing games and beating your own best — never from repeating the same thing.', 'تأتي النقاط من حل المهمات لأول مرة وإنهاء الألعاب وتجاوز أفضل نتائجك.')}</p></article>
-      ${pick ? `<article class="gs-dk gs-dk--cont" style="--c:${CATS[pick.cat][2]}"><p class="gs-dk__k">${lg ? T('Continue playing', 'تابع اللعب') : T('A good place to start', 'بداية جيدة')}</p><div class="gs-dk__art" aria-hidden="true">${ART[pick.id]}</div><h3>${L(pick.title)}</h3>${pick.studio ? `<p class="gs-dk__s">${solvedIn(pick.id)} / ${missionTotal(pick.id)} ${T('missions solved', 'مهمات محلولة')}</p>` : ''}<button type="button" class="gs-btn" data-play="${pick.id}">${T('Play', 'العب')} <span aria-hidden="true">→</span></button></article>` : ''}
-    </section>`; }
+  /* ---------------- v55: ERLY Arcade — the learning universe ----------------
+     The page reads one source of truth: GAMES (12 skill games here + 7 subject games from gs-meta.js) and the saved
+     progress in db. Nothing on it is invented: every count is computed from those two. */
+  const GX = window.GMAX || { AREA: {}, SUBJ: {}, UNI: [] };
+  const SKILLS = Object.keys(CATS).filter(k => !SUBJ.includes(k));
+  const inCat = k => GAMES.filter(g => g.cat === k);
+  const played = () => new Set(db.sessions.map(x => x.g));
+  const LVTXT = { gentle: ['Gentle', 'هادئ'], standard: ['Standard', 'عادي'], stretch: ['Stretch', 'تحدٍّ'] };
+  const bestOf = id => { const b = db.best[id + '|' + db.settings.level]; return b && b.ok > 0 ? b : null; };
+  const rateTxt = n => [T('Gentle', 'هادئ'), T('Moderate', 'متوسط'), T('Demanding', 'متقدّم')][(n || 2) - 1];
+  // what each area trains, in one line — the area's game titles and descriptions come from GAMES
+  const AREA_LINE = {
+    reading: ['Read closely, then prove it from the text.', 'اقرأ بتمعّن ثم أثبت من النص.'],
+    vocab: ['Take words apart to find what they mean.', 'فكّك الكلمات لتعرف معانيها.'],
+    memory: ['Hold a sequence in mind, then give it back.', 'احفظ التسلسل ثم أعده.'],
+    planning: ['Put the steps in an order that works.', 'رتّب الخطوات ترتيبًا ينجح.'],
+    attention: ['Change the rule without losing your place.', 'بدّل القاعدة دون أن تفقد تركيزك.'],
+    listening: ['Hear an instruction. Act on it exactly.', 'اسمع التعليمات ونفّذها بدقة.'],
+    writing: ['Three words, one picture — your story.', 'ثلاث كلمات وصورة واحدة — وقصتك.'],
+    spatial: ['Turn shapes over in your head.', 'أدر الأشكال في ذهنك.'],
+    pattern: ['Find the rule. Predict what comes next.', 'اكتشف القاعدة وتوقّع التالي.'],
+    problem: ['Break one big move into many small ones.', 'قسّم الحركة الكبيرة إلى خطوات صغيرة.']
+  };
+  const SUBJ_LINE = {
+    maths: ['Bend graphs, weigh chances and build shapes.', 'اثنِ المنحنيات وقِس الاحتمالات وابنِ الأشكال.'],
+    physics: ['Launch, slide and land — with real equations.', 'أطلق وانزلق وهبط — بمعادلات حقيقية.'],
+    chemistry: ['Build molecules that obey the bonding rules.', 'ابنِ جزيئات تتبع قواعد الترابط.'],
+    biology: ['Balance a living food web.', 'وازن شبكة غذائية حيّة.'],
+    cs: ['Program a robot through a maze.', 'برمج روبوتًا عبر متاهة.']
+  };
+  const playBtn = (g, cls) => `<button type="button" class="ax-play${cls ? ' ' + cls : ''}" data-play="${g.id}" aria-label="${esc(T('Play', 'العب') + ' ' + L(g.title))}"><span>${T('Play', 'العب')}</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5v11l9-5.5z"/></svg></button>`;
+  // a game's own progress line: subject games count missions, skill games count sessions — only what was really done
+  function progLine(g) {
+    const st = stats(g.id);
+    if (g.studio) { const sv = solvedIn(g.id), tot = missionTotal(g.id); return `<span class="ax-prog"><i class="ax-bar" style="--pc:${tot ? Math.round(sv / tot * 100) : 0}%" aria-hidden="true"></i>${sv} / ${tot} ${T('missions', 'مهمات')}</span>`; }
+    return `<span class="ax-prog">${st.n ? `${T('Played', 'لُعبت')} ${st.n}× · ${ago(st.last.at)}` : T('Not played yet', 'لم تُلعب بعد')}</span>`;
+  }
+  function jump() {
+    return `<nav class="ax-jump" aria-label="${T('Arcade sections', 'أقسام الساحة')}"><ul>${[['axFeature', T('Featured', 'مميّزة')], ['axSkills', T('Skill areas', 'مجالات المهارات')], ['axSci', T('Science', 'العلوم')], ['gsCatalog', T('All games', 'كل الألعاب')], ['axJourney', T('Your journey', 'رحلتك')]].map(([h, t]) => `<li><a href="#${h}">${t}</a></li>`).join('')}</ul></nav>`;
+  }
+  // Featured experience: today's challenge, which rotates through the seven subject games — the same for everyone each day
+  function featured() {
+    const dy = daily(), g = dy.g, b = bestOf(g.id), sv = solvedIn(g.id), tot = missionTotal(g.id);
+    return `<section class="ax-feature ax-reveal" id="axFeature" style="--c:${CATS[g.cat][2]}" data-launch="feature" aria-labelledby="axFeatT">
+      <div class="ax-feature__art gm-art ax-art" aria-hidden="true"><div class="ax-feature__grid"></div>${ART[g.id]}</div>
+      <div class="ax-feature__copy">
+        <p class="ax-k"><span>${T('Featured experience', 'التجربة المميّزة')}</span><span class="ax-k__sep">·</span><span>${T('Today’s challenge', 'تحدي اليوم')}</span></p>
+        <h2 class="ax-h2" id="axFeatT">${L(g.title)}</h2>
+        <p class="ax-feature__lead">${L(g.blurb)}</p>
+        <dl class="ax-facts">
+          <div><dt>${T('Subject', 'المادة')}</dt><dd>${L(CATS[g.cat])}</dd></div>
+          <div><dt>${T('Challenge', 'التحدي')}</dt><dd>${stars(RATE[g.id] || 2)} ${rateTxt(RATE[g.id])}</dd></div>
+          <div><dt>${T('Duration', 'المدة')}</dt><dd>~${g.mins} min</dd></div>
+          <div><dt>${T('Your progress', 'تقدّمك')}</dt><dd>${sv} / ${tot} ${T('missions', 'مهمات')}</dd></div>
+          ${b ? `<div><dt>${T('Personal best', 'أفضل نتيجة')}</dt><dd>${b.ok} ${T('solved in one session', 'محلولة في جلسة')} · ${L(LVTXT[db.settings.level] || LVTXT.standard)}</dd></div>` : ''}
+        </dl>
+        <p class="ax-feature__m"><span class="ax-k">${T('Today’s mission', 'مهمة اليوم')}</span>${esc(dy.m.prompt)}${dy.done ? ` <b class="ax-done">✓ ${T('Completed today', 'أُنجزت اليوم')}</b>` : ''}</p>
+        <div class="ax-feature__cta"><button type="button" class="ax-btn ax-btn--primary" data-daily="${g.id}:${dy.m.id}">${dy.done ? T('Play again', 'العب مجددًا') : T('Play now', 'العب الآن')} <span aria-hidden="true">→</span></button><a class="ax-btn ax-btn--ghost" href="#axSci">${T('More science games', 'ألعاب علمية أخرى')}</a></div>
+      </div>
+    </section>`;
+  }
+  // The ten skill areas — each its own composition (the CSS gives every area a different layout and texture)
+  function areas() {
+    const P = played(), seen = SKILLS.filter(k => inCat(k).some(g => P.has(g.id))).length;
+    return `<section class="ax-skills" id="axSkills" aria-labelledby="axSkillsT">
+      <header class="ax-sh ax-reveal"><p class="ax-k">${T('Ten ways of thinking', 'عشر طرق للتفكير')}</p><h2 class="ax-h2" id="axSkillsT">${T('Skill areas', 'مجالات المهارات')}</h2><p class="ax-sh__s">${T(`${SKILLS.length} areas · ${SKILLS.reduce((a, k) => a + inCat(k).length, 0)} games · ${seen} explored by you`, `${SKILLS.length} مجالات · ${SKILLS.reduce((a, k) => a + inCat(k).length, 0)} لعبة · استكشفت ${seen}`)}</p></header>
+      <div class="ax-areas">${SKILLS.map(k => { const gs = inCat(k), n = gs.filter(g => P.has(g.id)).length; return `<article class="ax-area ax-area--${k} ax-reveal" style="--c:${CATS[k][2]}" data-area="${k}" data-launch="area-${k}" aria-labelledby="axA-${k}">
+        <div class="ax-area__art ax-art" aria-hidden="true">${GX.AREA[k] || ''}</div>
+        <div class="ax-area__body">
+          <p class="ax-k">${L(CATS[k])}<span class="ax-area__n">${n ? `${n} / ${gs.length} ${T('played', 'لُعبت')}` : T('New to you', 'جديد عليك')}</span></p>
+          <h3 class="ax-area__line" id="axA-${k}">${L(AREA_LINE[k])}</h3>
+          <ul class="ax-area__games">${gs.map(g => `<li><div class="ax-area__g"><b>${L(g.title)}</b><p>${L(g.blurb)}</p><span class="ax-metas"><span class="ax-meta">~${g.mins} min · ${stars(RATE[g.id] || 2)}</span><span class="ax-meta">${progLine(g)}</span></span></div>${playBtn(g)}</li>`).join('')}</ul>
+        </div>
+      </article>`; }).join('')}</div>
+    </section>`;
+  }
+  // Explore through science: only the subjects that have games in the catalogue
+  function science() {
+    const subs = SUBJ.filter(s => inCat(s).length);
+    return `<section class="ax-sci" id="axSci" aria-labelledby="axSciT">
+      <header class="ax-sh ax-reveal"><p class="ax-k">${T('Explore through science', 'استكشف عبر العلوم')}</p><h2 class="ax-h2" id="axSciT">${T('Experiments you can play', 'تجارب يمكنك لعبها')}</h2><p class="ax-sh__s">${T(`${subs.length} subjects · ${subs.reduce((a, s) => a + inCat(s).length, 0)} games · every mission teaches one real idea`, `${subs.length} مواد · ${subs.reduce((a, s) => a + inCat(s).length, 0)} ألعاب · كل مهمة تعلّم فكرة حقيقية`)}</p></header>
+      <div class="ax-subjs">${subs.map(s => `<section class="ax-subj ax-subj--${s} ax-reveal" style="--c:${CATS[s][2]}" aria-labelledby="axS-${s}">
+        <header class="ax-subj__h"><span class="ax-subj__mark" aria-hidden="true">${GX.SUBJ[s] || ''}</span><div><h3 id="axS-${s}">${L(CATS[s])}</h3><p>${L(SUBJ_LINE[s])}</p></div></header>
+        <div class="ax-exps">${inCat(s).map(g => `<article class="ax-exp" data-launch="sci-${g.id}" aria-labelledby="axE-${g.id}">
+          <div class="ax-exp__screen gm-art ax-art" aria-hidden="true">${ART[g.id]}${g.isNew && !stats(g.id).n ? `<span class="ax-new">${T('New', 'جديد')}</span>` : ''}</div>
+          <div class="ax-exp__b"><h4 id="axE-${g.id}">${L(g.title)}</h4><p>${L(g.blurb)}</p>
+            <ul class="ax-goals">${(g.goals || []).slice(0, 2).map(x => `<li>${L(x)}</li>`).join('')}</ul>
+            <div class="ax-exp__f"><span class="ax-meta">~${g.mins} min · ${stars(RATE[g.id] || 2)}</span>${progLine(g)}${playBtn(g)}</div></div>
+        </article>`).join('')}</div>
+      </section>`).join('')}</div>
+    </section>`;
+  }
   function render(o) {
     o = o || {};
     const S = db.settings, FX = window.GMFX, list = filtered(), v = S.view || 'all';
     const catName = S.cat === 'all' ? T('All games', 'كل الألعاب') : L(CATS[S.cat]);
     const tab = k => { const n = k === 'all' ? GAMES.length : GAMES.filter(g => g.cat === k).length; return `<button type="button" role="tab" aria-selected="${S.cat === k}" data-set="cat:${k}" style="--c:${CATS[k] ? CATS[k][2] : '#8b9cff'}">${CATS[k] ? `<i aria-hidden="true">${CATS[k][3]}</i>` : ''}${k === 'all' ? T('All', 'الكل') : L(CATS[k])} <small>${n}</small></button>`; };
-    app.innerHTML = deck() + `
+    app.innerHTML = jump() + featured() + areas() + science() + `
       <section class="gm-arena" id="gsCatalog" aria-labelledby="gmArenaT">
         <div class="gm-arena__sky" aria-hidden="true"></div>
-        <header class="gm-arena__head"><div><p class="gm-arena__k">${T('The catalogue', 'الفهرس')}</p><h2 id="gmArenaT">${T('Choose a game', 'اختر لعبة')}</h2></div><p class="gm-arena__count" aria-live="polite"><b>${list.length}</b> ${list.length === 1 ? T('game', 'لعبة') : T('games', 'ألعاب')} · ${esc(catName)}</p></header>
+        <header class="gm-arena__head"><div><p class="gm-arena__k ax-k">${T('The library · search and filter', 'المكتبة · ابحث ورشّح')}</p><h2 id="gmArenaT" class="ax-h2">${T('Every game, one place', 'كل الألعاب في مكان واحد')}</h2></div><p class="gm-arena__count" aria-live="polite"><b>${list.length}</b> ${list.length === 1 ? T('game', 'لعبة') : T('games', 'ألعاب')} · ${esc(catName)}</p></header>
         <div class="gs-find"><label class="gs-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="sr-only">${T('Search games', 'ابحث عن لعبة')}</span><input type="search" data-search placeholder="${esc(T('Search: graphs, molecules, loops, memory…', 'ابحث…'))}" value="${esc(query)}" autocomplete="off"></label>
           <div class="gs-views" role="radiogroup" aria-label="${T('Show', 'اعرض')}">${[['all', 'All', 'الكل'], ['rec', 'Recommended', 'مقترحة'], ['new', 'New', 'جديدة'], ['continue', 'Continue', 'تابع'], ['done', 'Completed', 'مكتملة']].map(([k, en, ar]) => `<button type="button" role="radio" aria-checked="${v === k}" data-set="view:${k}">${T(en, ar)}</button>`).join('')}</div>
           <div class="gs-views gs-views--diff" role="radiogroup" aria-label="${T('Challenge rating', 'مستوى التحدي')}">${[['all', T('Any challenge', 'أي تحدٍّ')], ['1', '★'], ['2', '★★'], ['3', '★★★']].map(([k, l]) => `<button type="button" role="radio" aria-checked="${String(S.diff || 'all') === k}" data-set="diff:${k}" ${k !== 'all' ? `aria-label="${T('Challenge', 'التحدي')} ${k} / 3"` : ''}>${l}</button>`).join('')}</div></div>
@@ -639,7 +732,26 @@
       </section>` + journey();
     const grid = app.querySelector('.gm-grid');
     if (FX && grid) { if (o.quiet) FX.settle(grid); else FX.reveal(grid); }
+    heroContinue(); reveal();
   }
+  /* the hero's "Continue playing" exists only when there is a real previous game */
+  function heroContinue() {
+    const box = document.getElementById('axCont'); if (!box) return;
+    const g = GAMES.find(x => x.id === recentIds()[0]);
+    box.innerHTML = g ? `<button type="button" class="ax-btn ax-btn--ghost ax-cont" data-play="${g.id}" style="--c:${CATS[g.cat][2]}"><span class="ax-cont__k">${T('Continue playing', 'تابع اللعب')}</span><b>${L(g.title)}</b> <span aria-hidden="true">→</span></button>` : '';
+  }
+  /* sections rise in once as they enter the viewport; a re-render (after a game, a filter) shows them settled */
+  let revealIO = null, revealed = false;
+  function reveal() {
+    const els = app.querySelectorAll('.ax-reveal');
+    if (revealed || !('IntersectionObserver' in window) || (window.GMFX && GMFX.reduced())) { els.forEach(e => e.classList.add('is-in')); return; }
+    revealed = true; revealIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('is-in'); revealIO.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+    els.forEach(e => revealIO.observe(e));
+  }
+  // hover light: one listener moves a soft spotlight to the pointer on the arcade's panels
+  app.addEventListener('pointermove', e => { const el = e.target.closest('.ax-area, .ax-exp, .ax-feature, .gx-cont-card'); if (!el) return; const r = el.getBoundingClientRect(); el.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%'); el.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%'); }, { passive: true });
+  const heroCont = document.getElementById('axCont');
+  if (heroCont) heroCont.addEventListener('click', e => { const b = e.target.closest('[data-play]'); if (b) play(GAMES.find(g => g.id === b.dataset.play), { history: 'push', from: heroCont }); });
   // the search filters as you type, refreshing only the results (the field keeps focus)
   function refreshResults() { const box = app.querySelector('.gs-results'); if (!box) return; const list = filtered(); box.innerHTML = cardsHTML(list); const c = app.querySelector('.gm-arena__count b'); if (c) c.textContent = list.length; const grid = box.querySelector('.gm-grid'); if (grid && window.GMFX) GMFX.settle(grid); }
   app.addEventListener('input', e => { const s = e.target.closest('[data-search]'); if (s) { query = s.value.trim().toLowerCase(); refreshResults(); } });
@@ -651,9 +763,9 @@
       if (k === 'cat') { if (swapping || db.settings.cat === val) return; swapping = true; set(k, val); const go = () => { render({ swap: true }); swapping = false; const t = app.querySelector(`[data-set="cat:${val}"]`); if (t) t.focus({ preventScroll: true }); }; (window.GMFX ? GMFX.swapOut(app.querySelector('.gm-grid')) : Promise.resolve()).then(go); return; }
       set(k, val); render({ quiet: true }); const t = app.querySelector(`[data-set="${s.dataset.set}"]`); if (t) t.focus({ preventScroll: true }); if (k === 'sound' && v === 'true') tone(660, 120); return;
     }
-    const dl = e.target.closest('[data-daily]'); if (dl) { const [gid, mid] = dl.dataset.daily.split(':'); return play(GAMES.find(g => g.id === gid), { from: dl.closest('.gs-dk'), history: 'push', mission: mid }); }
+    const dl = e.target.closest('[data-daily]'); if (dl) { const [gid, mid] = dl.dataset.daily.split(':'); return play(GAMES.find(g => g.id === gid), { from: dl.closest('[data-launch]'), history: 'push', mission: mid }); }
     if (e.target.closest('[data-clearf]')) { query = ''; ['cat', 'view', 'diff'].forEach(k => set(k, 'all')); render({ quiet: true }); const f = app.querySelector('[data-search]'); if (f) f.focus({ preventScroll: true }); return; }
-    const p = e.target.closest('[data-play]'); if (p) return play(GAMES.find(g => g.id === p.dataset.play), { from: p.closest('.gm-card') || p.closest('.gs-dk'), history: 'push' });
+    const p = e.target.closest('[data-play]'); if (p) return play(GAMES.find(g => g.id === p.dataset.play), { from: p.closest('.gm-card') || p.closest('[data-launch]') || p.closest('.gs-dk'), history: 'push' });
     if (e.target.closest('[data-prog]')) return progress();
   });
   if (window.GMFX) GMFX.tilt(app);
@@ -672,6 +784,9 @@
     if (current) current.close({ instant: true });
     if (o.history === 'push') { try { history.pushState(Object.assign({}, history.state || {}, { gm: game.id }), '', gameURL(game.id)); } catch (e) { /* file:// */ } }
     const viaPush = o.history === 'push' || !!o.viaPush;
+    // v55: where the game was opened from (a skill area, a science tile, the featured panel, the hero universe…) — the
+    // window shrinks back into that same place and focus returns to the control that opened it
+    const origin = o.from && o.from.getAttribute ? o.from.getAttribute('data-launch') : null;
     const n = ROUNDS[db.settings.length] || 8, level = LV[db.settings.level] || 2;
     let rounds = game.rounds(level, n);
     if (o.mission) { const k = rounds.findIndex(x => x.id === o.mission); if (k > 0) rounds = rounds.slice(k).concat(rounds.slice(0, k)); }
@@ -723,7 +838,7 @@
       co = co || {}; if (closed) return; closed = true; dead = true; if (current && current.dlg === dlg) current = null;
       if (skipR && !skipR.used) { skipR.used = true; skipR.res({ skipped: true }); } cleanups.forEach(f => { try { f(); } catch (e) { /* already gone */ } }); removeEventListener('keydown', onKey); if (window.speechSynthesis) speechSynthesis.cancel();
       const y = scrollY; render({ quiet: true }); if (Math.abs(scrollY - y) > 1) scrollTo({ top: y, behavior: 'instant' });
-      const card = cardOf(game.id), b = card && card.querySelector('[data-play]');
+      const card = (origin && document.querySelector(`[data-launch="${CSS.escape(origin)}"]`)) || cardOf(game.id), b = card && card.querySelector(`[data-play="${CSS.escape(game.id)}"], [data-uni-key="${CSS.escape(game.id)}"], [data-daily]`);
       const finish = () => { dlg.remove(); if (!document.querySelector('.gm-player')) document.documentElement.classList.remove('gm-open'); };
       if (co.instant || !window.GMFX) finish(); else { dlg.classList.add('is-leaving'); GMFX.leave(dlg, box, card, color).then(finish); }
       if (b && !co.instant) b.focus({ preventScroll: true });
@@ -755,7 +870,7 @@
           <ol>${(HOW[game.id] || []).map(h => `<li>${L(h)}</li>`).join('')}</ol>
           <p class="gm-intro__meta">~${game.mins} min · ${rounds.length} ${game.studio ? T('missions', 'مهمات') : T('rounds', 'جولات')} · ${L(LVNAME[db.settings.level] || LVNAME.standard)} · ${T('pause, skip or stop any time', 'أوقف أو تخطَّ أو أنهِ متى شئت')}</p>
           <div class="gp-row gp-row--c"><button type="button" class="gp-btn" data-start>${T('Start', 'ابدأ')} <span aria-hidden="true">→</span></button></div></div>`;
-        const b = stage.querySelector('[data-start]'); b.onclick = () => res(); setTimeout(() => b.focus({ preventScroll: true }), 60);
+        const b = stage.querySelector('[data-start]'); b.onclick = () => res(); setTimeout(() => { if (!dead && b.isConnected) b.focus({ preventScroll: true }); }, 60);
         if (game.prepare) try { game.prepare(); } catch (e) { /* the round loads it again */ }
         ctx.cleanup(() => res());
       });
@@ -859,5 +974,5 @@
   // while playing), the list entry is still beneath it and Back goes there.
   const q = new URLSearchParams(location.search).get('play'); const g0 = q && GAMES.find(g => g.id === q); if (g0) play(g0, { history: 'none', viaPush: !!(history.state && history.state.gm === g0.id), from: navType === 'reload' ? null : cardOf(g0.id) });
   window.ERLY = window.ERLY || {};
-  ERLY.games = { current: () => live, list: () => GAMES.map(g => ({ id: g.id, cat: g.cat, title: g.title })), sessions: () => db.sessions.slice(), play: id => play(GAMES.find(g => g.id === id), { history: 'push', from: cardOf(id) }), open: () => current && current.id, _data: () => db };
+  ERLY.games = { current: () => live, list: () => GAMES.map(g => ({ id: g.id, cat: g.cat, title: g.title })), sessions: () => db.sessions.slice(), play: (id, from) => play(GAMES.find(g => g.id === id), { history: 'push', from: from || cardOf(id) }), settings: () => Object.assign({}, db.settings), open: () => current && current.id, _data: () => db };
 })();

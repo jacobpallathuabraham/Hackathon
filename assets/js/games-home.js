@@ -38,6 +38,8 @@
   function render() {
     cleanup();
     const S = sessions(), tried = new Set(S.map(x => x.g)), cats = new Set(S.map(x => (info(x.g) || {}).cat).filter(Boolean));
+    // v55: the deck counts only its own twelve skill games and ten areas — subject-game sessions are not part of "/ 12"
+    const skillIds = new Set(G.map(g => g[0]).concat(Object.keys(EXTRA))), triedSkill = [...tried].filter(id => skillIds.has(id)).length;
     const lastId = S.length ? S[S.length - 1].g : null, last = lastId ? info(lastId) : null, fresh = G.find(g => !tried.has(g[0])) || G[0];
     const stat = (n, of, lab) => `<div class="gd-stat"><b><span data-count="${n}">${n}</span>${of ? `<i>/${of}</i>` : ''}</b><span>${lab}</span></div>`;
     const tile = (g, i) => `<li style="--d:${i}"><a class="gd-tile gx-c" href="games.html?play=${g[0]}" data-i="${i}" style="${A.cv(g[1])}">
@@ -48,7 +50,7 @@
       <div class="gd-deck">
         <p class="gd-head"><span>${T('Index', 'الفهرس')}</span><i aria-hidden="true"></i><span>${T('10 skill areas · + 7 subject games', '١٠ مهارات · + ٧ ألعاب مواد')}</span></p>
         <ol class="gd-grid">${G.map(tile).join('')}</ol>
-        <div class="gd-stats">${stat(S.length, 0, T('sessions', 'جلسات'))}${stat(tried.size, 12, T('games tried', 'ألعاب جرّبتها'))}${stat(cats.size, 10, T('areas explored', 'مجالات'))}</div>
+        <div class="gd-stats">${stat(S.length, 0, T('sessions', 'جلسات'))}${stat(triedSkill, skillIds.size, T('games tried', 'ألعاب جرّبتها'))}${stat(cats.size, 10, T('areas explored', 'مجالات'))}</div>
       </div>
       <aside class="gd-side" aria-label="${T('Your games', 'ألعابك')}">
         <div class="gd-stage gx-c" style="${A.cv(G[0][1])}">

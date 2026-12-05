@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="robots" content="noindex, follow">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-  <title>Learning Games · ERLY</title>
+  <title>ERLY Arcade · Learning Games</title>
   <meta name="description" content="ERLY Learning Games: short, optional practice activities for reading, memory, planning, attention, spatial thinking and listening. Practice only — never a test or diagnosis.">
   <link rel="icon" href="assets/img/mark.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -38,6 +38,7 @@
   <link rel="stylesheet" href="assets/css/v9.css?v=38">
   <link rel="stylesheet" href="assets/css/companion-holo.css?v=19">
   <link rel="stylesheet" href="assets/css/games-gate.css?v=52">
+  <link rel="stylesheet" href="assets/css/games-v55.css?v=55">
   <script>/* v52: arriving through the studio gate — the page opens already inside the iris (games-gate.css) */
     try { var g = +sessionStorage.getItem('gs-gate'); sessionStorage.removeItem('gs-gate'); if (g && Date.now() - g < 15000 && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('gs-arrive'); } catch (e) {}
   </script>
@@ -65,38 +66,19 @@
 
   <main class="q-main" id="main">
     <div class="amb amb--page" data-ambient="aurora" aria-hidden="true"></div>
-    <section class="gm-hero gm-head gs-hero" aria-labelledby="gmTitle">
-      <div class="gs-hero__copy">
-        <p class="gs-kicker"><span class="gs-kicker__dot" aria-hidden="true"></span><span data-i18n="gs.kicker">ERLY Games Studio</span></p>
-        <h1 class="q-title" id="gmTitle"><span data-i18n="gm.title">Learning Games</span> <em data-i18n="gs.studio">Studio</em></h1>
-        <p class="q-lead" data-i18n="gs.lead">Bend a graph to guide a runner, land a probe on the Moon, build molecules atom by atom, balance a living meadow, program a robot — and nineteen games in all. Play to understand: every mission teaches something real.</p>
-        <div class="gs-hero__cta"><a class="gs-btn gs-btn--primary" href="#gsCatalog" data-explore><span data-i18n="gs.explore">Explore the games</span> <span aria-hidden="true">↓</span></a><a class="gm-hero__dash" href="student.html"><span aria-hidden="true">←</span> <span data-i18n="gm.dash">Return to dashboard</span></a></div>
-        <p class="gm-bound" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-i18n="gm.bound">These games are for practice and enjoyment. They do not test, detect or diagnose anything (including dyslexia, ADHD or any other condition), and your results are never used to label you. No camera or microphone is used. Your scores stay on this device unless you clear them.</span></p>
+    <section class="gm-hero gm-head gs-hero ax-hero" aria-labelledby="gmTitle">
+      <div class="ax-hero__copy">
+        <p class="ax-label"><span class="ax-label__a">ERLY Arcade</span><span class="ax-label__sep" aria-hidden="true">/</span><span data-i18n="ax.label">The playground</span></p>
+        <h1 class="ax-title" id="gmTitle"><span data-i18n="ax.title">Play with <em>ideas.</em></span><span class="sr-only"> — <span data-i18n="gm.title">Learning Games</span></span></h1>
+        <p class="ax-lead" data-i18n="ax.lead">Explore, experiment, discover and master new ways of thinking through beautifully crafted interactive experiences.</p>
+        <div class="ax-hero__cta"><a class="ax-btn ax-btn--primary" href="#gsCatalog" data-explore><span data-i18n="ax.explore">Explore games</span> <span aria-hidden="true">↓</span></a><span id="axCont" data-launch="cont"></span></div>
+        <p class="ax-hero__meta"><a class="gm-hero__dash" href="student.html"><span aria-hidden="true">←</span> <span data-i18n="gm.dash">Return to dashboard</span></a></p>
+        <p class="gm-bound ax-bound" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-i18n="gm.bound">These games are for practice and enjoyment. They do not test, detect or diagnose anything (including dyslexia, ADHD or any other condition), and your results are never used to label you. No camera or microphone is used. Your scores stay on this device unless you clear them.</span></p>
       </div>
-      <div class="gs-hero__art" aria-hidden="true">
-        <svg class="gs-scene" viewBox="0 0 520 360" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <radialGradient id="gsPlanet" cx="35%" cy="30%" r="75%"><stop offset="0" class="gs-s-p1"/><stop offset=".55" class="gs-s-p2"/><stop offset="1" class="gs-s-p3"/></radialGradient>
-            <linearGradient id="gsPath" x1="0" x2="1"><stop offset="0" class="gs-s-a1"/><stop offset="1" class="gs-s-a2"/></linearGradient>
-            <linearGradient id="gsFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gs-s-f0"/><stop offset="1" class="gs-s-f1"/></linearGradient>
-          </defs>
-          <g class="gs-stars"><circle cx="0" cy="0" r="1.0" style="--d:0.0s"/><circle cx="97" cy="53" r="1.5" style="--d:0.6s"/><circle cx="194" cy="106" r="2.0" style="--d:1.2s"/><circle cx="291" cy="159" r="1.0" style="--d:1.7999999999999998s"/><circle cx="388" cy="212" r="1.5" style="--d:2.4s"/><circle cx="485" cy="45" r="2.0" style="--d:3.0s"/><circle cx="62" cy="98" r="1.0" style="--d:3.5999999999999996s"/><circle cx="159" cy="151" r="1.5" style="--d:0.0s"/><circle cx="256" cy="204" r="2.0" style="--d:0.6s"/><circle cx="353" cy="37" r="1.0" style="--d:1.2s"/><circle cx="450" cy="90" r="1.5" style="--d:1.7999999999999998s"/><circle cx="27" cy="143" r="2.0" style="--d:2.4s"/><circle cx="124" cy="196" r="1.0" style="--d:3.0s"/><circle cx="221" cy="29" r="1.5" style="--d:3.5999999999999996s"/><circle cx="318" cy="82" r="2.0" style="--d:0.0s"/><circle cx="415" cy="135" r="1.0" style="--d:0.6s"/><circle cx="512" cy="188" r="1.5" style="--d:1.2s"/><circle cx="89" cy="21" r="2.0" style="--d:1.7999999999999998s"/><circle cx="186" cy="74" r="1.0" style="--d:2.4s"/><circle cx="283" cy="127" r="1.5" style="--d:3.0s"/><circle cx="380" cy="180" r="2.0" style="--d:3.5999999999999996s"/><circle cx="477" cy="13" r="1.0" style="--d:0.0s"/><circle cx="54" cy="66" r="1.5" style="--d:0.6s"/><circle cx="151" cy="119" r="2.0" style="--d:1.2s"/><circle cx="248" cy="172" r="1.0" style="--d:1.7999999999999998s"/><circle cx="345" cy="5" r="1.5" style="--d:2.4s"/><circle cx="442" cy="58" r="2.0" style="--d:3.0s"/><circle cx="19" cy="111" r="1.0" style="--d:3.5999999999999996s"/><circle cx="116" cy="164" r="1.5" style="--d:0.0s"/><circle cx="213" cy="217" r="2.0" style="--d:0.6s"/><circle cx="310" cy="50" r="1.0" style="--d:1.2s"/><circle cx="407" cy="103" r="1.5" style="--d:1.7999999999999998s"/><circle cx="504" cy="156" r="2.0" style="--d:2.4s"/><circle cx="81" cy="209" r="1.0" style="--d:3.0s"/></g>
-          <circle cx="408" cy="96" r="58" fill="url(#gsPlanet)"/>
-          <ellipse cx="408" cy="96" rx="92" ry="18" class="gs-ring" transform="rotate(-16 408 96)"/>
-          <path d="M0 300 Q130 250 260 282 T520 270 V360 H0Z" fill="url(#gsFloor)"/>
-          <g class="gs-grid"><path d="M-80 360 L141.0 290"/><path d="M-20 360 L162.0 290"/><path d="M40 360 L183.0 290"/><path d="M100 360 L204.0 290"/><path d="M160 360 L225.0 290"/><path d="M220 360 L246.0 290"/><path d="M280 360 L267.0 290"/><path d="M340 360 L288.0 290"/><path d="M400 360 L309.0 290"/><path d="M460 360 L330.0 290"/><path d="M520 360 L351.0 290"/><path d="M580 360 L372.0 290"/><path d="M0 320H520M0 340H520"/></g>
-          <path class="gs-route" d="M44 262 C 110 200 150 150 210 176 S 300 250 340 196 S 430 120 476 156" fill="none" stroke="url(#gsPath)"/>
-          <g class="gs-nodes">
-            <g transform="translate(44 262)" style="--d:0s"><circle r="17"/><path d="M-7 5l3-11 4 6 3-4 4 9" class="gs-g"/></g>
-            <g transform="translate(118 196)" style="--d:.7s"><circle r="17"/><path d="M0-8l7 4v8L0 8l-7-4v-8zM-7-4l7 4 7-4M0 0v8" class="gs-g"/></g>
-            <g transform="translate(210 176)" style="--d:1.4s"><circle r="17"/><circle r="2.2" class="gs-gf"/><ellipse rx="9" ry="3.6" class="gs-g"/><ellipse rx="9" ry="3.6" transform="rotate(60)" class="gs-g"/><ellipse rx="9" ry="3.6" transform="rotate(120)" class="gs-g"/></g>
-            <g transform="translate(280 232)" style="--d:2.1s"><circle r="17"/><path d="M-6 6l12-12M-6 6a2.5 2.5 0 1 1 0 .1M6-6a2.5 2.5 0 1 1 0 .1" class="gs-g"/></g>
-            <g transform="translate(340 196)" style="--d:2.8s"><circle r="17"/><path d="M0 8c-5-3-7-7-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 3-2 7-7 10zM0-4v12" class="gs-g"/></g>
-            <g transform="translate(410 150)" style="--d:3.5s"><circle r="17"/><path d="M-4-6l-5 6 5 6M4-6l5 6-5 6" class="gs-g"/></g>
-            <g transform="translate(476 156)" style="--d:4.2s"><circle r="17"/><rect x="-7" y="-7" width="14" height="14" rx="3" class="gs-g"/><circle cx="-3" cy="-3" r="1.4" class="gs-gf"/><circle cx="3" cy="3" r="1.4" class="gs-gf"/></g>
-          </g>
-        </svg>
-      </div>
+      <figure class="ax-uni" id="axUni" data-launch="uni" aria-labelledby="axUniCap">
+        <div class="ax-uni__stage" aria-hidden="true"><div class="ax-uni__fb"></div><span class="ax-uni__tip" hidden></span></div>
+        <figcaption class="ax-uni__cap"><span id="axUniCap" class="ax-uni__k" data-i18n="ax.uni">A universe of ideas — choose a world to enter</span><ul class="ax-uni__keys"></ul></figcaption>
+      </figure>
     </section>
     <div id="gamesApp"></div>
   </main>
@@ -127,7 +109,9 @@
   <script src="assets/js/games-art.js?v=52"></script>
   <script src="assets/js/games/gs-kit.js?v=52a"></script>
   <script src="assets/js/games/gs-meta.js?v=52"></script>
-  <script src="assets/js/games.js?v=52a"></script>
+  <script src="assets/js/games-arcade-art.js?v=55"></script>
+  <script src="assets/js/games.js?v=55"></script>
+  <script type="module" src="assets/js/games-universe.js?v=55"></script>
   <script src="assets/js/games-gate.js?v=52a"></script>
   <script src="assets/js/theme-fx.js?v=19"></script>
   <script src="assets/js/ambient.js?v=19" defer></script>

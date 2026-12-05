@@ -47,13 +47,14 @@ const BASE = process.env.ERLY_BASE || 'http://localhost:8765/';
 
   const p = await mk({ reducedMotion: 'reduce' }); await p.goto(BASE + 'games.html'); await ready(p);
 
-  await t('studio home: hero, today deck, 19 games with subject games first, subject + skill tabs; the theme tokens differ by theme', async () => {
-    assert.match(await p.textContent('.gs-hero h1'), /Learning Games\s*Studio/); assert.ok(await p.locator('.gs-scene').isVisible());
-    assert.equal(await p.locator('.gs-deck .gs-dk').count(), 3); assert.equal(await p.locator('.gm-card').count(), 19);
+  await t('arcade home (v55): hero, featured experience, 10 skill areas, 5 science subjects, 19 games with subject games first, subject + skill tabs; the theme tokens differ by theme', async () => {
+    assert.match(await p.textContent('.gs-hero h1'), /Play with ideas\.[\s\S]*Learning Games/); assert.ok(await p.locator('.ax-uni').isVisible());
+    assert.equal(await p.locator('.ax-feature [data-daily]').count(), 1); assert.equal(await p.locator('.ax-area').count(), 10); assert.equal(await p.locator('.ax-subj').count(), 5); assert.equal(await p.locator('.ax-exp').count(), 7);
+    assert.equal(await p.locator('.ax-area [data-play]').count(), 12, 'every skill game is playable from its area'); assert.equal(await p.locator('.gm-card').count(), 19);
     const first = await p.$$eval('.gm-card', e => e.slice(0, 7).map(x => x.dataset.g).sort().join()); assert.equal(first, 'algo,chance,eco,func,geo,grav,mol');
     assert.equal(await p.locator('.gm-cats [role="tab"]').count(), 16);
     const dark = await p.evaluate(() => getComputedStyle(document.body).backgroundColor); await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); const light = await p.evaluate(() => getComputedStyle(document.body).backgroundColor); await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
-    assert.equal(dark, 'rgb(8, 13, 28)'); assert.equal(light, 'rgb(246, 248, 253)');
+    assert.equal(dark, 'rgb(21, 20, 19)'); assert.equal(light, 'rgb(243, 238, 228)');
   });
   await t('discovery: search filters as you type (focus kept), views, challenge rating, subject tab, empty state + clear', async () => {
     await p.fill('[data-search]', 'molecule'); assert.deepEqual(await p.$$eval('.gm-card', e => e.map(x => x.dataset.g)), ['mol']); assert.ok(await p.evaluate(() => document.activeElement.matches('[data-search]')));
@@ -94,7 +95,7 @@ const BASE = process.env.ERLY_BASE || 'http://localhost:8765/';
   });
   await t('Scenario 4–6: light theme carries into a game and back; five games in a row add no history; a direct game URL survives refresh', async () => {
     const q = await mk({}, 'light'); await q.goto(BASE + 'games.html'); await ready(q); const h0 = await q.evaluate(() => history.length);
-    await openAndStart(q, 'chance', true); assert.equal(await q.evaluate(() => getComputedStyle(document.querySelector('.gm-p__box')).backgroundColor), 'rgb(255, 255, 255)', 'the game box is light'); await q.click('.gm-player [data-c="back"]'); await q.waitForSelector('.gm-player', { state: 'detached' });
+    await openAndStart(q, 'chance', true); assert.equal(await q.evaluate(() => getComputedStyle(document.querySelector('.gm-p__box')).backgroundColor), 'rgb(250, 247, 241)', 'the game box is light'); await q.click('.gm-player [data-c="back"]'); await q.waitForSelector('.gm-player', { state: 'detached' });
     assert.equal(await q.evaluate(() => document.documentElement.dataset.theme), 'light');
     for (const id of ['func', 'grav', 'mol', 'algo', 'eco']) { await q.click(`.gm-card[data-g="${id}"] [data-play]`); await q.waitForSelector('.gm-player .gm-intro'); await q.click('.gm-player [data-c="back"]'); await q.waitForSelector('.gm-player', { state: 'detached' }); }
     assert.ok(await q.evaluate(() => history.length) <= h0 + 1, 'no history build-up');

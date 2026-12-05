@@ -65,7 +65,7 @@
   const onScreen = el => { if (!el || !el.isConnected) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
   function ghostFor(card, color, at) {
     const g = document.createElement('div'); g.className = 'gm-ghost'; g.setAttribute('aria-hidden', 'true'); g.style.setProperty('--c', color);
-    const art = card && card.querySelector('.gm-art'); g.innerHTML = `<div class="gm-ghost__art">${art ? art.innerHTML : ''}</div>`;
+    const art = card && card.querySelector('.gm-art, .ax-art'); g.innerHTML = `<div class="gm-ghost__art">${art ? art.innerHTML : ''}</div>`;
     Object.assign(g.style, { left: at.x + 'px', top: at.y + 'px', width: at.w + 'px', height: at.h + 'px' });
     document.body.appendChild(g); return g;
   }
